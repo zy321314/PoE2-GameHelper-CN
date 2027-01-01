@@ -1,13 +1,13 @@
 {
   "schemaVersion": 2,
-  "generatedUtc": "2027-01-01T08:21:04Z",
+  "generatedUtc": "2027-01-01T11:23:54Z",
   "upstreamVersion": "1.6.1",
   "dryRun": false,
-  "translationMemoryEntries": 2100,
+  "translationMemoryEntries": 2038,
   "summary": {
     "pluginsScanned": 40,
     "pluginsWithLocalization": 40,
-    "overlayPlugins": 37,
+    "overlayPlugins": 36,
     "overlayPluginsConfigured": 37,
     "rootOverlayApplied": true,
     "enKeys": 2224,
@@ -25,9 +25,9 @@
       "McpBridge",
       "QuickStash"
     ],
-    "translationMemoryEntries": 2100,
+    "translationMemoryEntries": 2038,
     "translationMemoryManualEntries": 58,
-    "translationMemoryAmbiguousSkipped": 83
+    "translationMemoryAmbiguousSkipped": 145
   },
   "root": {
     "name": "_root",
@@ -171,7 +171,7 @@
       "tmFilled": 0,
       "untranslatedCount": 0,
       "untranslatedSample": [],
-      "changed": false,
+      "changed": true,
       "hasEnUs": true
     },
     {
@@ -475,7 +475,7 @@
       "tmFilled": 0,
       "untranslatedCount": 0,
       "untranslatedSample": [],
-      "changed": false,
+      "changed": true,
       "hasEnUs": true
     },
     {
@@ -516,8 +516,8 @@
       "zhKeys": 85,
       "translatedEnKeys": 85,
       "coveragePercent": 100.0,
-      "overlayKeys": 85,
-      "overlayApplied": 85,
+      "overlayKeys": 0,
+      "overlayApplied": 0,
       "overlayOnlyKeys": 0,
       "staleKeysDropped": 0,
       "tmFilled": 0,
@@ -690,16 +690,32 @@
   "displayAudit": {
     "assemblies": 51,
     "pluginNames": 49,
-    "displayRules": 1072,
+    "displayRules": 1071,
     "reviewedDynamic": 46,
     "brandUrlOrHidden": 11,
     "pending": 0,
     "issues": []
   },
-  "packages": {
-    "PoE2-GameHelper-CN-Plugins-1.6.1.zip": "aba8d4215e0009a0ae8d9787d66732acdf2a2313dd1df10ab19fe0c5214680b5",
-    "PoE2-GameHelper-CN-Full-1.6.1.zip": "1b505be1ad11edf284edfe3bcd04828df78a4899ae30135635f627f72e6f546c"
+  "launcherAudit": {
+    "defaultLanguage": "zh-CN",
+    "languages": [
+      "zh-CN",
+      "en",
+      "de"
+    ],
+    "captions": 33,
+    "templates": 19,
+    "releases": 66,
+    "historyLines": 103,
+    "pluginsPreserved": 49,
+    "cleanupRuns": 2,
+    "assertions": 415,
+    "sha256": "bf3e9595c31c177524f8da96a5855f9090b58bb806f23812f582174cdfcb07bb"
   },
-  "releaseTag": "v1.6.1-cn.3",
+  "packages": {
+    "PoE2-GameHelper-CN-Plugins-1.6.1.zip": "4fae5a32be2a77822a5b547bd86d3029d7499a91fa47d6abc0eca97ffd8f545e",
+    "PoE2-GameHelper-CN-Full-1.6.1.zip": "ee8517470f8caf9e2a7a073c67b5ad7dbe471508ade552bfcf8713fb0aa6c182"
+  },
+  "releaseTag": "v1.6.1-cn.4",
   "radarLabels": 420
 }
