@@ -46,7 +46,7 @@ namespace EssenceDetector
         public bool ShowEssenceTypes = true;
         public bool ShowEntityList = true;
         public bool ShowAllEssenceMods = true;
-        public bool ShowRawModId = true;
+        public bool ShowRawModId = false;
         public bool ShowBeastSpiritReservation = true;
         public bool HidePureMonolithWhenMonsterFound = true;
         public bool ShowSourceBreakdown = true;

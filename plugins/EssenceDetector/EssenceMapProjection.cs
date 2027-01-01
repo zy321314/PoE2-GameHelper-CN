@@ -119,6 +119,17 @@ namespace EssenceDetector
             };
         }
 
+        public static bool TryGetCell(int x, int y, float[][] heights, out Vector2 grid, out float height)
+        {
+            grid = default;
+            height = 0;
+            if (heights == null || y <= 0 || y >= heights.Length || x <= 0 || heights[y] == null || x >= heights[y].Length ||
+                !float.IsFinite(heights[y][x])) return false;
+            grid = new Vector2(x + 0.5f, y + 0.5f);
+            height = heights[y][x];
+            return true;
+        }
+
         public static bool IsFinite(Vector2 v) => float.IsFinite(v.X) && float.IsFinite(v.Y);
     }
 }

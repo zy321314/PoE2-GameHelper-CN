@@ -441,5 +441,13 @@
   "atlas.hideout_alerts_hint": "当尚未查看的藏身处提供下方任意奖励时，在星图顶部弹出横幅提醒。每条规则会匹配包含该关键词的所有奖励（例如 \"Divine\" 会匹配全部神圣石奖励）。",
   "atlas.hideout_new": "新",
   "atlas.hideout_new_count": "{0} 个新发现",
-  "atlas.recruit_tiers": "阶层："
+  "atlas.recruit_tiers": "阶层：",
+  "atlas.tab.towers": "高塔",
+  "atlas.group.towers": "高塔",
+  "atlas.recruit_away_any": "不限",
+  "atlas.recruit_away_mixed": "混合",
+  "atlas.recruit_away_tip": "仅标记相距不超过指定地图数的前哨。\n拖动滑块或按住 Ctrl 单击输入数值。0 仅显示当前可前往的前哨，-1 不限距离。",
+  "atlas.team_ally_recommend": "推荐军队",
+  "atlas.content_name_filter_hint": "筛选",
+  "atlas.content_name_filter_tip": "按地图名筛选，忽略大小写。用 | 分隔多个名称（如悬崖|台地），也可以使用正则表达式（如 ^古、塔$）。"
 }

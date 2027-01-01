@@ -1,0 +1,106 @@
+{
+  "_root": {
+    "MoveNext": [
+      " - PathOfExile - ",
+      " (MB)"
+    ],
+    "DrawManuBar": [
+      "GameHelper ",
+      " (Gordin "
+    ],
+    "DrawSettingsNavigation": [
+      "core:general",
+      "core:plugins"
+    ],
+    "DrawSelectedSettingsPage": [
+      "core:plugins"
+    ],
+    "EnsureSelectedSettingsPage": [
+      "core:plugins"
+    ],
+    "DrawUpdates": [
+      "SHA-256  "
+    ]
+  },
+  "AffinityFlow": {
+    "DrawUI": [
+      "[AffinityFlow] "
+    ]
+  },
+  "Atlas2": {
+    "DrawUI": [
+      "Vaal Beacon"
+    ]
+  },
+  "AtlasWorldMap": {
+    "DrawHud": [
+      "hdr:collapse",
+      "hdr:routes"
+    ]
+  },
+  "AutoHotKeyTrigger": {
+    "Add": [
+      ".Charges ",
+      "IsKeyPressedForAction(VK.",
+      "FriendlyMonsterCount ",
+      "MonsterCount(MonsterRarity.",
+      ": MonsterNearbyZones."
+    ]
+  },
+  "CampaignHelper": {
+    "RenderImage": [
+      "Support Gem",
+      "Skill Gem",
+      "Spirit Gem",
+      "Exalted Orb",
+      "Regal Orb"
+    ]
+  },
+  "ExchangeHelper": {
+    "Describe": [
+      "fills now"
+    ]
+  },
+  "LootLedger": {
+    "Label": [
+      "Rare gear",
+      "Other gear",
+      "Other items"
+    ]
+  },
+  "Radar": {
+    "DrawMapIcons": [
+      "Abyss Crack"
+    ],
+    "ObservePit": [
+      "Abyss Pit"
+    ],
+    "RecordSupplyLocation": [
+      "Supplies Chest"
+    ],
+    "DrawIconsSettingToImGui": [
+      "icons columns##"
+    ]
+  },
+  "WellWise": {
+    "LooksLikeTooltipOrItemText": [
+      "Heart of the Well",
+      "Limited to:",
+      "Limited to",
+      "Item Level",
+      "Requires Level",
+      "Countless souls",
+      "Place into",
+      "Right click",
+      "Take this item",
+      "Desecrated Modifier",
+      "Unrevealed Desecrated Modifier",
+      "The Well of Souls"
+    ],
+    "IsLikelyWellItemTitlePart": [
+      "The Well of Souls",
+      "Desecrated Modifier",
+      "Take this item"
+    ]
+  }
+}

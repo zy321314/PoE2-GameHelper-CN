@@ -15,6 +15,7 @@ namespace EssenceDetector
         TgtTile = 1 << 1,
         SleepingEntity = 1 << 2,
         AwakeEntity = 1 << 3,
+        LastKnown = 1 << 4,
     }
 
     /// <summary>
@@ -34,6 +35,7 @@ namespace EssenceDetector
         public string MonsterCategoryLabel { get; init; } = string.Empty;
         public bool IsFrozenInMonolith { get; init; }
         public bool IsAlive { get; init; } = true;
+        public bool IsInteractable { get; init; }
         public bool AssociatedByMonolithProximity { get; init; }
 
         public bool IsSpiritKnown { get; init; }
@@ -85,7 +87,12 @@ namespace EssenceDetector
         public int LastSleepingEntitiesScanned { get; init; }
         public PlayerReservationProfile PlayerReservation { get; init; }
         public EssenceDetectionSource ActiveSources { get; init; }
-        public bool HasEssence => this.ActiveSources != EssenceDetectionSource.None;
+        public bool HasEssence => this.Entities.Count > 0;
+        public bool HasMapClues => this.TgtTileLocations.Count > 0 || this.LastKnownLocations.Count > 0;
+        public bool HasClues => this.HasMapClues || this.HasUnlocatedClue;
+        public List<Vector2> LastKnownLocations { get; init; } = new();
+        public bool HasUnlocatedClue { get; init; }
+        public bool HasFinished { get; init; }
         public List<string> DetectedEssenceTypes { get; init; } = new();
         public List<string> MatchedPreloadPaths { get; init; } = new();
         public List<string> MatchedTgtTiles { get; init; } = new();

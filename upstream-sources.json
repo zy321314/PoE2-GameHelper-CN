@@ -1,130 +1,386 @@
 {
-  "schemaVersion": 1,
+  "schemaVersion": 3,
   "lastCheckedUtc": "2026-12-30T04:45:13.2729533Z",
   "baseDistribution": {
     "repo": "MordWraith/Gamehelper",
     "trackedVersion": "1.6.1",
-    "trackedCommit": "7c3eb84874",
-    "trackedPublishedUtc": "2026-12-28T05:44:03.3083952Z",
-    "releaseAssetUrl": "https://github.com/MordWraith/Gamehelper/releases/latest/download/manifest.json",
+    "trackedCommit": "7c3eb848744b1ebe590e70313720fd81e2c0610c",
+    "trackedPublishedUtc": "2026-12-30T00:56:36.9604909Z",
+    "releaseAssetUrl": "https://github.com/MordWraith/Gamehelper/releases/download/v1.6.1/manifest.json",
     "lastCnReleaseTag": "v1.6.1-cn",
     "lastSyncUtc": "2026-12-30T04:45:13.2729533Z",
-    "lastLocalizationCoveragePercent": 99.66
+    "lastLocalizationCoveragePercent": 99.66,
+    "remove": [
+      "Plugins\\RuneforgeHelper",
+      "Plugins\\FarmTracker",
+      "Plugins\\MapKillCounter",
+      "Plugins\\StashValue"
+    ],
+    "bundledPlugins": [
+      "AmanamuVoidAlert",
+      "Atlas2",
+      "AuraTracker",
+      "AutoHotKeyTrigger",
+      "Conquerors",
+      "HealthBars",
+      "PickupHelper",
+      "PlayerBuffBar",
+      "PoBCompare",
+      "PreloadAlert",
+      "Radar",
+      "RitualWispAlert",
+      "WorldDrawing"
+    ],
+    "releaseCommit": "81011bbe65272b43a52f3c4b9c17d08268a5b85c",
+    "branch": "main"
   },
   "watchedUpstreams": [
     {
-      "name": "MordWraith/Gamehelper",
-      "role": "Primary full package & bundled plugins distribution",
-      "branch": "main",
-      "lastSyncedCommit": "7c3eb84874",
-      "lastSyncedUtc": "2026-12-30T00:57:56Z",
-      "plugins": [
-        "AmanamuVoidAlert",
-        "Atlas2",
-        "AuraTracker",
-        "AutoHotKeyTrigger",
-        "Autopot",
-        "Conquerors",
-        "HealthBars",
-        "Hiveblood",
-        "LootValue",
-        "PickupHelper",
-        "PlayerBuffBar",
-        "PoBCompare",
-        "PreloadAlert",
-        "Radar",
-        "RitualWispAlert",
-        "SekhemaHelper",
-        "SimpleBars",
-        "StashUtility",
-        "WorldDrawing"
-      ]
-    },
-    {
       "name": "Gordin/GameHelper2",
-      "role": "Core offsets, ImportantUiElements, LootValue, Atlas2, PickupHelper, Radar, PlayerBuffBar, AutoHotKeyTrigger",
       "branch": "main",
-      "lastSyncedCommit": "b49bf9b694",
-      "lastSyncedUtc": "2026-12-28T00:42:23Z",
-      "notes": "已随 MordWraith 1.6.0 同步至 v3.1.0（PoE 2 1.0.1：Radar 新增 Steppe/Mire Boss 竞技场与橙色 Boss 路径、抵达后隐藏预估深渊坑、修复尾随下划线阿兹莫里鬼火识别及手柄地图层诊断；PoBCompare 新增悬停天赋树预览、基底伤害/行内物品名/时间迷失珠宝半径读取；MordWraith 隐藏 Gordin 独立更新页避免与启动器冲突；GhSimplifier 通过 IL 补丁持久保留 JsonHelper.ObjectCreationHandling.Replace 列表去重修复）。",
-      "trackedTag": "v3.1.0"
+      "role": "核心版本对照，使用主包配套的核心",
+      "lastSeenCommit": "5e09755bd36c95c30b13c2cde470edca02e7fcb7",
+      "mode": "reference"
     },
     {
-      "name": "yokkenUA/Atlas",
-      "role": "Atlas plugin upstream",
+      "name": "Chanchangaoshou/PoE2-GameHelper-CN",
       "branch": "main",
-      "lastSyncedCommit": "596f745de3",
-      "lastSyncedUtc": "2026-12-27T22:34:51Z",
-      "notes": "升级至独立版 1.0.18（含 1.0.17 藏身处 NEW 标记与高价值奖励提醒、内容/目标及招募阶层筛选，1.0.18 星图记忆数据源、非每帧重算路线与增量读取/异步写盘大幅性能优化），新增 14 条译文，覆盖 410/410，另保留 33 条兼容键。与 Atlas2 二选一。",
-      "trackedTag": "1.0.18"
-    },
-    {
-      "name": "yokkenUA/RunecraftHelper",
-      "role": "RunecraftHelper (Expedition & Runecraft) upstream",
-      "branch": "main",
-      "lastSyncedCommit": "a89725699a",
-      "lastSyncedUtc": "2026-12-27T16:29:31Z",
-      "trackedTag": "1.0.11",
-      "notes": "升级至独立版 1.0.11：新增按插槽数保留石碑（2 条新键），覆盖 192/192；旧中文定制校准选项不适用。"
-    },
-    {
-      "name": "yokkenUA/LootTracker",
-      "role": "LootTracker upstream",
-      "branch": "main",
-      "lastSyncedCommit": "f8d8ff1708",
-      "lastSyncedUtc": "2026-12-27T12:23:05Z",
-      "trackedTag": "1.0.7",
-      "notes": "升级至独立版 1.0.7：新增排除背包格子（3 条新键），覆盖 107/107，旧版计价单位保留原文匹配。"
-    },
-    {
-      "name": "yokkenUA/SekhemaHelper",
-      "role": "SekhemaHelper upstream",
-      "branch": "main",
-      "lastSyncedCommit": "bcd93b05b7",
-      "lastSyncedUtc": "2026-12-23T17:28:57Z",
-      "notes": "独立版覆盖 45/45，补齐塞克玛试炼助手中文说明。",
-      "trackedTag": "1.0.1"
+      "role": "中文分支",
+      "lastSeenCommit": "c1524fb8adb688a8ebb08f641d9e5b1db878d34c",
+      "mode": "overlay",
+      "mergeBaseCommit": "c1524fb8adb688a8ebb08f641d9e5b1db878d34c",
+      "sourcePath": "plugins"
     },
     {
       "name": "MordWraith/RitualHelper",
-      "role": "Standalone plugin UI tracking (CN fork retained)",
       "branch": "master",
-      "lastSyncedCommit": "5dade20446",
-      "lastSyncedUtc": "2026-12-28T06:24:55Z",
-      "trackedTag": "v1.0.1",
-      "notes": "已将上游 v1.0.0 延后兑换标记/物品目录/诊断定价与 v1.0.1 符文大师及符文锻造传奇独立定价合并进中文定制版，并重构为 winmm 内存 PCM 异步提示音（支持音量滑块、自定义 WAV、命中延后规则提示音，修复最低显示门槛拦截提示音与 System.Windows.Extensions 缺失问题）。"
+      "role": "RitualHelper",
+      "lastSeenCommit": "5dade20446ab79b8acb834d4793ae3137f7d4a5b",
+      "mode": "overlay",
+      "mergeBaseCommit": "5dade20446ab79b8acb834d4793ae3137f7d4a5b",
+      "sourcePath": ""
     },
     {
       "name": "MordWraith/StashValue",
-      "role": "Standalone plugin UI tracking (CN fork retained)",
       "branch": "main",
-      "lastSyncedCommit": "7fd1195b17",
-      "lastSyncedUtc": "2026-12-20T09:34:26Z",
-      "trackedTag": "v1.2.0",
-      "notes": "仅核对版本与界面。独立版使用硬编码文本，不支持语言包；中文整包继续使用 StashValueByZx0 定制版。"
+      "role": "StashValueByZx0",
+      "lastSeenCommit": "7fd1195b17d8180ce74ef7837a2aa8c38e9e9733",
+      "mode": "overlay",
+      "mergeBaseCommit": "7fd1195b17d8180ce74ef7837a2aa8c38e9e9733",
+      "sourcePath": ""
+    },
+    {
+      "name": "AlexanderHel/StashUtility",
+      "branch": "main",
+      "role": "StashUtility",
+      "lastSeenCommit": "d9cffe388660345e1f35564498cc6498c4de0467",
+      "mode": "overlay",
+      "mergeBaseCommit": "d9cffe388660345e1f35564498cc6498c4de0467",
+      "sourcePath": ""
+    },
+    {
+      "name": "MordWraith/Hiveblood",
+      "branch": "master",
+      "role": "Hiveblood",
+      "lastSeenCommit": "c7647432681252d83e792051892cbf1c36d7047a",
+      "mode": "overlay",
+      "mergeBaseCommit": "c7647432681252d83e792051892cbf1c36d7047a",
+      "sourcePath": ""
+    },
+    {
+      "name": "MordWraith/Autopot",
+      "branch": "master",
+      "role": "Autopot",
+      "lastSeenCommit": "8944835cef14acf20fe8721a13643e209a5d81b6",
+      "mode": "overlay",
+      "mergeBaseCommit": "8944835cef14acf20fe8721a13643e209a5d81b6",
+      "sourcePath": ""
+    },
+    {
+      "name": "MordWraith/SimpleBars",
+      "branch": "master",
+      "role": "SimpleBars",
+      "lastSeenCommit": "e73a80cfcfacc944b2da5ab36722926a8847b8aa",
+      "mode": "overlay",
+      "mergeBaseCommit": "e73a80cfcfacc944b2da5ab36722926a8847b8aa",
+      "sourcePath": ""
+    },
+    {
+      "name": "arrw2Dknee/NearestEnemyHighlight",
+      "branch": "main",
+      "role": "NearestEnemyHighlight",
+      "lastSeenCommit": "3aa4dc28fb3a2ab0ca8a88bdf2ff815b46490651",
+      "mode": "overlay",
+      "mergeBaseCommit": "3aa4dc28fb3a2ab0ca8a88bdf2ff815b46490651",
+      "sourcePath": ""
+    },
+    {
+      "name": "YunaAUbot/GameHelper2-NinjaPricer",
+      "branch": "main",
+      "role": "候选，等待主程序支持 Price API",
+      "lastSeenCommit": "848738c54d6161dd9d3835a3b78310deae4fc3c0",
+      "mode": "reference"
+    },
+    {
+      "name": "SikroK/TempleSolver",
+      "branch": "main",
+      "role": "候选，依赖独立脚本引擎",
+      "lastSeenCommit": "9f9dee1165e3372da2576950ea0594e6cdc92c1e",
+      "mode": "reference"
+    },
+    {
+      "name": "MordWraith/Gamehelper",
+      "branch": "main",
+      "role": "LootValue",
+      "lastSeenCommit": "7c3eb848744b1ebe590e70313720fd81e2c0610c",
+      "mode": "overlay",
+      "mergeBaseCommit": "7c3eb848744b1ebe590e70313720fd81e2c0610c",
+      "sourcePath": "Plugins/LootValue"
     }
   ],
   "standaloneBundle": {
-    "distribution": "1.6.0",
-    "tag": "v1.6.0-cn.2",
-    "baseSHA256": "26a3aa940fdf2867bf6cf2bec7fc57e00abd4d3dbe7a29f78aeb3e6637d8855c",
+    "distribution": "1.6.1",
+    "baseSHA256": "211f88ba29685a17f3f54edd8b5d67281d69d6db5eb4cf2e6d0e7ae6252e9836",
     "plugins": {
       "Atlas": {
-        "version": "1.0.18",
-        "sha256": "70700d9cb4d626a2c2b5681fcfdaec954a243391358b97e480d0b142a879c866"
+        "version": "1.0.22",
+        "sha256": "ba007fd7232d43e1b4d6e069b452c642ae739eab97085141183d10e6fed3905d",
+        "repo": "yokkenUA/Atlas"
       },
       "RunecraftHelper": {
-        "version": "1.0.11",
-        "sha256": "23907532e4d334308d72379193775f942019c7687bf99dae64f3b8af75e1d3c4"
+        "version": "1.0.13",
+        "sha256": "39e0b639b6bbbe8b41f67dcd0c47f35b0b745adb6952ce62150e76f834adee82",
+        "repo": "yokkenUA/RunecraftHelper"
       },
       "LootTracker": {
         "version": "1.0.7",
-        "sha256": "96b883ad1b8addf5a22b402c9238460f34e49caa299fbdc09d407e51f16e6b02"
+        "sha256": "96b883ad1b8addf5a22b402c9238460f34e49caa299fbdc09d407e51f16e6b02",
+        "repo": "yokkenUA/LootTracker"
       },
       "SekhemaHelper": {
         "version": "1.0.1",
-        "sha256": "17b4c470e834045dc9ffd7bdb194d7f31c4ec28f4fe868ebbe2d093ddae26941"
+        "sha256": "17b4c470e834045dc9ffd7bdb194d7f31c4ec28f4fe868ebbe2d093ddae26941",
+        "repo": "yokkenUA/SekhemaHelper"
       }
+    }
+  },
+  "communityPlugins": {
+    "AtlasRecruits": {
+      "repo": "aPafPaf/AtlasRecruits",
+      "commit": "51de8d9e5ed2d9d9575197d4be3c72a022bfc859",
+      "version": "0.1.1",
+      "title": "星图招募列表",
+      "implicit": "enable",
+      "subpath": "",
+      "branch": "main"
+    },
+    "AtlasWorldMap": {
+      "repo": "GodMaehwa/AtlasWorldMap",
+      "commit": "ce2dfbc67f6bafb8327514b41c2bd123461664a6",
+      "version": "1.0.3",
+      "title": "异界星图总览",
+      "implicit": "enable",
+      "subpath": "",
+      "branch": "main"
+    },
+    "ExchangeHelper": {
+      "repo": "APXEOLOG/GameHelper2-ExchangeHelper",
+      "commit": "1462988e97ae146579b658c5901630b6ee490008",
+      "version": "1.4.0",
+      "title": "通货汇兑助手",
+      "implicit": "enable",
+      "subpath": "",
+      "branch": "main"
+    },
+    "ItemHighlight": {
+      "repo": "APXEOLOG/GameHelper2-ItemHighlight",
+      "commit": "f7a1fd86c391a76f7e61ac615057febb53f08783",
+      "version": "0.7.0",
+      "title": "物品规则高亮",
+      "implicit": "enable",
+      "subpath": "",
+      "branch": "main"
+    },
+    "LootValuePlus": {
+      "repo": "Glouthe/LootValuePlus",
+      "commit": "4fdd55e8091578f904368cabf958df9089ae842f",
+      "version": "1.0.9",
+      "title": "奖励及仓库估价增强",
+      "implicit": "disable",
+      "subpath": "",
+      "branch": "main"
+    },
+    "OutpostHelper": {
+      "repo": "TheLastRonin-TLR/OutpostHelper",
+      "commit": "585ab260e318a4566dbdf82ec1f07965e86ec41e",
+      "version": "1.0.0",
+      "title": "招募前哨筛选",
+      "implicit": "enable",
+      "subpath": "",
+      "branch": "main"
+    },
+    "RecruitTracker": {
+      "repo": "APXEOLOG/GameHelper2-RecruitTracker",
+      "commit": "12c5844d335b64bb38beff40c21ab99d28558770",
+      "version": "1.0.2",
+      "title": "招募前哨记录",
+      "implicit": "enable",
+      "subpath": "",
+      "branch": "main"
+    },
+    "RemnantRunes": {
+      "repo": "Glouthe/RemnantRunes",
+      "commit": "67bc934f0474fc41aa56ccfad7b08494177a4d52",
+      "version": "1.2.2",
+      "title": "探险符文推荐",
+      "implicit": "enable",
+      "subpath": "",
+      "branch": "main"
+    },
+    "SquireInfo": {
+      "repo": "APXEOLOG/GameHelper2-SquireInfo",
+      "commit": "d68b1a5f42612965420d6c9a93046354bac98033",
+      "version": "1.0.0",
+      "title": "侍从状态",
+      "implicit": "enable",
+      "subpath": "",
+      "branch": "main"
+    },
+    "WellWise": {
+      "repo": "headman0/WellWise-GH",
+      "commit": "2801a413097cb879c4fc1d48ba489d84fd96ea76",
+      "version": "1.0.0",
+      "title": "灵魂之井助手",
+      "implicit": "enable",
+      "subpath": "",
+      "branch": "main"
+    },
+    "XPBar": {
+      "repo": "headman0/XPBar",
+      "commit": "5d4c20f3a34579519c84bbe80e7cf9cbcaeeca9f",
+      "version": "1.0.0",
+      "title": "经验进度条",
+      "implicit": "disable",
+      "subpath": "",
+      "branch": "main"
+    },
+    "AffinityFlow": {
+      "repo": "Glouthe/AffinityFlow",
+      "commit": "bd7d1ca33bf7886f8e1f167799ab2859c424514f",
+      "version": "1.1.9",
+      "title": "仓库亲和自动入库",
+      "implicit": "enable",
+      "subpath": "",
+      "branch": "main"
+    },
+    "Inspector": {
+      "repo": "APXEOLOG/GameHelper2-Inspector",
+      "commit": "7f31c8b3105e04589a8ff173370c2db19c27c713",
+      "version": "1.0.2",
+      "title": "只读数据检查器",
+      "implicit": "enable",
+      "subpath": "",
+      "branch": "main"
+    },
+    "MapKillCounter": {
+      "repo": "MordWraith/MapKillCounter",
+      "commit": "955e8c05a5518c4ba6f21606ad182bbca44208b6",
+      "version": "1.0.0",
+      "title": "地图击杀计数",
+      "implicit": "enable",
+      "subpath": "",
+      "branch": "master"
+    },
+    "AutoPotion": {
+      "repo": "zeaxth1bee/GameHelper2-AutoPotion",
+      "commit": "d07015538d7c9a861913802f1c40b5cef86ceed9",
+      "version": "1.0.0",
+      "title": "自动药剂",
+      "implicit": "enable",
+      "subpath": "",
+      "branch": "master"
+    },
+    "AreaTracker": {
+      "repo": "Breakinsoul/GameHelper2-current",
+      "commit": "bd0b00e605882556ffe62d39e2a25f1ecdba3088",
+      "version": "1.0.0",
+      "title": "区域访问记录",
+      "implicit": "enable",
+      "subpath": "Plugins/AreaTracker",
+      "branch": "master"
+    },
+    "DPSMeter": {
+      "repo": "derekShaheen/DPSMeter",
+      "title": "伤害统计",
+      "version": "0.1.3.1",
+      "implicit": "enable",
+      "subpath": "DPSMeter",
+      "branch": "master",
+      "commit": "25ee7568e615435f46c003f8d98d60aa229c926f"
+    },
+    "HeadhunterTracking": {
+      "repo": "derekShaheen/HeadhunterTracking",
+      "title": "猎首增益追踪",
+      "version": "1.0.0",
+      "implicit": "enable",
+      "subpath": "HeadhunterTracking",
+      "branch": "master",
+      "commit": "6123f6c5f8ddbdea80a6aa210ebafeeba716b705"
+    },
+    "WhereAreYouGoing": {
+      "repo": "derekShaheen/WhereAreYouGoing",
+      "title": "移动方向指示",
+      "version": "0.1.0.1",
+      "implicit": "enable",
+      "subpath": "WhereAreYouGoing",
+      "branch": "master",
+      "commit": "1c64b1415119584fb79f71ad69072e4936bf9069"
+    },
+    "LootLedger": {
+      "repo": "ArponAG/loot-ledger",
+      "title": "拾取账本",
+      "version": "1.0.1",
+      "implicit": "enable",
+      "subpath": "",
+      "branch": "main",
+      "commit": "d66bd5086fbf37d4d9156f2893d8380af73ab6a4"
+    },
+    "Wisps": {
+      "repo": "InfernalVoooid/Wisps",
+      "title": "阿兹莫里鬼火",
+      "version": "1.0.0",
+      "implicit": "enable",
+      "subpath": "Wisps",
+      "branch": "main",
+      "commit": "da623c69a48059778045878114412a52d76cc5de"
+    },
+    "CampaignHelper": {
+      "repo": "YunaAUbot/campaignhelper2",
+      "title": "剧情导航",
+      "version": "1.0.0",
+      "implicit": "enable",
+      "subpath": "",
+      "branch": "main",
+      "commit": "65d3bc86632d328cfd74d47e159d9bb006baa024"
+    }
+  },
+  "cnPlugins": [
+    "EssenceDetector",
+    "RitualHelper",
+    "StashValueByZx0",
+    "StashUtility",
+    "Hiveblood",
+    "LootValue",
+    "WSCrafter",
+    "Autopot",
+    "SimpleBars",
+    "NearestEnemyHighlight"
+  ],
+  "resources": {
+    "StashUtility/Data/jewel_mod_ranges.json": {
+      "source": "AlexanderHel/StashUtility",
+      "path": "Data/jewel_mod_ranges.json",
+      "sha256": "d5c383523f7d5954d35b0b9a4669129e1712159e8f35e814d3beaaae2c57fa7e"
     }
   }
 }

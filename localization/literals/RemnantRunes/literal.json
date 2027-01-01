@@ -113,7 +113,6 @@
   "Above": "上方",
   "Gap (px)": "间距（像素）",
   "Vertical offset (px)": "垂直偏移（像素）",
-  "Gold rings mark S+ ships. Hover for the known islands. Visible rumour rows get individual labels.": "金色光环标记 S+ 海船，悬停可预览已知岛屿；可见的传闻行会逐条显示评级标签。",
   "Rune farm + reveals: the rune island, classic Expedition drops and the three leylines. Your tier overrides are kept.": "刷符文 + 揭示：包含符文岛、经典探险掉落和三条灵线。自定义评级设置会保留。",
   "Reset island tiers": "重置岛屿评级",
   "Reset Atlas options": "重置星图选项",
@@ -136,5 +135,6 @@
   "Olroth / Shattered Triskelion": "奥尔罗斯 / 碎裂三曲枝",
   "Uhtred / Drained Mana Rune": "乌特雷德 / 枯竭魔力符文",
   "Vorana / Last to Fall": "沃拉娜 / 最后陨落",
-  "Medved / Fallen Seer": "梅德韦德 / 堕落先知"
+  "Medved / Fallen Seer": "梅德韦德 / 堕落先知",
+  "Atlas Region shows mapped nodes, including repeats. Only the game list confirms visible rumours.": "星图区域会显示已标记的节点，包括重复节点。当前可见的传闻请以游戏内列表为准。"
 }

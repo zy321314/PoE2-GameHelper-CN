@@ -20,22 +20,25 @@ param(
 
 $ErrorActionPreference = 'Stop'
 $repoRoot = (Resolve-Path (Join-Path $PSScriptRoot '..')).Path
-# All CN-adapted / rewritten plugin projects shipped in this repository.
-# NOTE: directory name "Autopot" builds assembly "AutoPot.dll" (see plugins\Autopot\Autopot.csproj).
-$plugins = @(
-    'EssenceDetector','RunecraftHelper','RitualHelper','StashValueByZx0','StashUtility',
-    'Hiveblood','LootValue','WSCrafter','Autopot','SimpleBars','NearestEnemyHighlight'
-)
-# Independent releases are verified against this distribution only. Other versions
-# retain their original build path until a matching bundle has been validated.
-$bundle = (Get-Content (Join-Path $repoRoot 'upstream-sources.json') -Raw | ConvertFrom-Json -AsHashtable).standaloneBundle
-$useBundle = $PackageVersion -eq $bundle.distribution
-if ($useBundle) {
-    if ($UpstreamZipPath -and (Get-FileHash -LiteralPath $UpstreamZipPath).Hash -ne $bundle.baseSHA256) {
-        throw 'Unexpected base distribution SHA256'
-    }
-    $plugins = @($plugins | Where-Object { $_ -notin $bundle.plugins.Keys })
+$lock = Get-Content (Join-Path $repoRoot 'upstream-sources.json') -Raw | ConvertFrom-Json -AsHashtable -DateKind String
+$bundle = $lock.standaloneBundle
+$plugins = @($lock.cnPlugins)
+if ($PackageVersion -eq 'local') { $PackageVersion = $lock.baseDistribution.trackedVersion }
+if ($PackageVersion -ne $bundle.distribution -or $PackageVersion -ne $lock.baseDistribution.trackedVersion) {
+    throw 'The base distribution and independent plugin lock must match. Refresh upstream-sources.json first.'
 }
+if ($UpstreamZipPath -and (Get-FileHash -LiteralPath $UpstreamZipPath).Hash -ne $bundle.baseSHA256) {
+    throw 'Unexpected base distribution SHA256'
+}
+if ($CreateZip -and (!$RunSimplifier -or $SkipLocalization -or $SkipExtraPlugins -or !$UpstreamZipPath)) {
+    throw 'Release packages require the verified base, all plugins, and localization.'
+}
+if (!$RemovePaths) { $RemovePaths = $lock.baseDistribution.remove }
+$GameHelperDir = [IO.Path]::GetFullPath($GameHelperDir)
+$OutputDir = [IO.Path]::GetFullPath($OutputDir)
+$env:PYTHONUTF8 = '1'
+$env:DOTNET_CLI_UI_LANGUAGE = 'en'
+
 $pluginAssembly = @{ 'Autopot' = 'AutoPot' }
 if ([string]::IsNullOrWhiteSpace($LocalizationReport)) {
     $LocalizationReport = Join-Path $repoRoot 'localization-report.json'
@@ -81,8 +84,14 @@ if (-not [string]::IsNullOrWhiteSpace($RestoreConfigFile)) {
     $extraRestore += "-p:RestoreConfigFile=$RestoreConfigFile"
 }
 
+$managed = Join-Path $OutputDir 'managed'
+$stageArgs = @((Join-Path $PSScriptRoot 'managed.py'), $managed)
+foreach ($cache in $ExtraSrcCache) { $stageArgs += @('--src-cache', $cache) }
+& python @stageArgs
+if ($LASTEXITCODE -ne 0) { throw 'Upstream integration into CN projects failed' }
+
 foreach ($p in $plugins) {
-    $csproj = Join-Path $repoRoot "plugins\$p\$p.csproj"
+    $csproj = Join-Path $managed "$p\$p.csproj"
     Write-Host "=== Building plugin: $p ==="
     & dotnet build $csproj -c Release "-p:GameHelperDir=$GameHelperDir" "-p:DeployToGameHelper=false" @extraRestore --nologo
     if ($LASTEXITCODE -ne 0) {
@@ -90,7 +99,7 @@ foreach ($p in $plugins) {
     }
 
     $asmName = if ($pluginAssembly.ContainsKey($p)) { $pluginAssembly[$p] } else { $p }
-    $binDir = Join-Path $repoRoot "plugins\$p\bin\Release"
+    $binDir = Join-Path $managed "$p\bin\Release"
     $dllFile = Get-ChildItem $binDir -Recurse -Filter "$asmName.dll" | Select-Object -First 1
     if (-not $dllFile) {
         throw "Built DLL not found for $p ($asmName.dll) under $binDir"
@@ -100,97 +109,72 @@ foreach ($p in $plugins) {
     New-Item -ItemType Directory -Path $dstPluginDir -Force | Out-Null
     Copy-Item $dllFile.FullName (Join-Path $dstPluginDir "$asmName.dll") -Force
 
+    if ($p -eq 'StashUtility') {
+        $data = Join-Path $dstPluginDir 'Data'
+        New-Item -ItemType Directory -Path $data -Force | Out-Null
+        Copy-Item -LiteralPath (Join-Path $managed "$p/Data/jewel_mod_ranges.json") -Destination $data -Force
+    }
+
     # Copy bundled localization & static data assets
-    $srcLoc = Join-Path $repoRoot "plugins\$p\Localization"
+    $srcLoc = Join-Path $managed "$p\Localization"
     if (Test-Path $srcLoc) {
         $dstLoc = Join-Path $dstPluginDir 'Localization'
         New-Item -ItemType Directory -Path $dstLoc -Force | Out-Null
         Copy-Item "$srcLoc\*.json" $dstLoc -Force
     }
     foreach ($extraFile in @('beast_spirit.tsv', 'item_names.json')) {
-        $efPath = Join-Path $repoRoot "plugins\$p\$extraFile"
+        $efPath = Join-Path $managed "$p\$extraFile"
         if (Test-Path $efPath) {
             Copy-Item $efPath (Join-Path $dstPluginDir $extraFile) -Force
         }
     }
 }
 
-if ($useBundle) {
-    # Never reuse files from an installed client. Supply only release archives,
-    # either from GitHub or from an offline directory with the exact same hashes.
-    foreach ($name in $bundle.plugins.Keys) {
-        $pin = $bundle.plugins[$name]
-        if ($StandaloneArchiveDir) {
-            $archive = Join-Path $StandaloneArchiveDir "$name.zip"
-        } else {
-            $archive = Join-Path $OutputDir "$name-$($pin.version).zip"
-            $url = "https://github.com/yokkenUA/$name/releases/download/$($pin.version)/$name.zip"
-            Invoke-WebRequest -Uri $url -OutFile $archive -MaximumRetryCount 2 -RetryIntervalSec 3
-        }
-        if ((Get-FileHash -LiteralPath $archive -Algorithm SHA256).Hash -ne $pin.sha256) {
-            throw "Unexpected archive SHA256: $name"
-        }
-        $dst = Join-Path $pluginsOut $name
-        Expand-Archive -LiteralPath $archive -DestinationPath $dst -Force
-        $meta = Get-Content -LiteralPath (Join-Path $dst 'plugin.json') -Raw | ConvertFrom-Json
-        if ($meta.name -ne $name -or $meta.version -ne $pin.version) { throw "Wrong plugin: $name" }
-        $loc = Join-Path $dst 'Localization'
-        foreach ($locale in 'zh-Hant.json','zh-TW.json') {
-            $file = Join-Path $loc $locale
-            if (Test-Path -LiteralPath $file) { Remove-Item -LiteralPath $file -Force }
-        }
-        $source = if ($name -eq 'RunecraftHelper') { 'standalone' } else { 'overlays' }
-        Copy-Item -LiteralPath (Join-Path $repoRoot "localization/$source/$name/zh-CN.json") -Destination $loc -Force
-        $plugins += $name
+# Never reuse files from an installed client. Supply only release archives,
+# either from GitHub or from an offline directory with the exact same hashes.
+foreach ($name in $bundle.plugins.Keys) {
+    $pin = $bundle.plugins[$name]
+    if ($StandaloneArchiveDir) {
+        $archive = Join-Path $StandaloneArchiveDir "$name-$($pin.version).zip"
+        if (!(Test-Path -LiteralPath $archive)) { $archive = Join-Path $StandaloneArchiveDir "$name.zip" }
+    } else {
+        $archive = Join-Path $OutputDir "$name-$($pin.version).zip"
+        $url = "https://github.com/$($pin.repo)/releases/download/$($pin.version)/$name.zip"
+        Invoke-WebRequest -Uri $url -OutFile $archive -MaximumRetryCount 2 -RetryIntervalSec 3
     }
-
-    if (-not $SkipExtraPlugins) {
-        $extraScript = Join-Path $PSScriptRoot 'build-extra-plugins.py'
-        if (Test-Path -LiteralPath $extraScript) {
-            Write-Host '=== Building 16 curated third-party GH2 community plugins ==='
-            $pyArgs = @($extraScript, '--gamehelper-dir', $GameHelperDir, '--output-dir', $OutputDir, '--repo-root', $repoRoot)
-            foreach ($cacheDir in $ExtraSrcCache) {
-                if (-not [string]::IsNullOrWhiteSpace($cacheDir)) {
-                    $pyArgs += @('--src-cache', $cacheDir)
-                }
-            }
-            $env:PYTHONUTF8 = '1'
-            & python @pyArgs
-            if ($LASTEXITCODE -ne 0) { throw "Extra community plugins build failed (exit $LASTEXITCODE)" }
-            $plugins += @(
-                'AtlasRecruits','AtlasWorldMap','ExchangeHelper','ItemHighlight','LootValuePlus',
-                'OutpostHelper','RecruitTracker','RemnantRunes','SquireInfo','WellWise','XPBar',
-                'AffinityFlow','Inspector','MapKillCounter','AutoPotion','AreaTracker'
-            )
-        }
+    if ((Get-FileHash -LiteralPath $archive -Algorithm SHA256).Hash -ne $pin.sha256) {
+        throw "Unexpected archive SHA256: $name"
     }
+    $dst = Join-Path $pluginsOut $name
+    & python (Join-Path $PSScriptRoot 'supply.py') extract $archive $dst $pin.sha256
+    if ($LASTEXITCODE -ne 0) { throw "Invalid plugin archive: $name" }
+    $meta = Get-Content -LiteralPath (Join-Path $dst 'plugin.json') -Raw | ConvertFrom-Json
+    if ($meta.name -ne $name -or $meta.version -ne $pin.version) { throw "Wrong plugin: $name" }
+    $loc = Join-Path $dst 'Localization'
+    foreach ($locale in 'zh-Hant.json','zh-TW.json') {
+        $file = Join-Path $loc $locale
+        if (Test-Path -LiteralPath $file) { Remove-Item -LiteralPath $file -Force }
+    }
+    $source = if ($name -eq 'RunecraftHelper') { 'standalone' } else { 'overlays' }
+    Copy-Item -LiteralPath (Join-Path $repoRoot "localization/$source/$name/zh-CN.json") -Destination $loc -Force
+    $plugins += $name
 }
 
-# Version-specific backport: keep the host's LootTracker DLL and personal configuration.
-if ($PackageVersion -eq '1.5.20') {
-    $atlasOut = Join-Path $pluginsOut 'Atlas'
-    & dotnet build (Join-Path $repoRoot 'plugins/Atlas/Atlas.csproj') -c Release "-p:GameHelperDir=$GameHelperDir" @extraRestore --nologo
-    if ($LASTEXITCODE -ne 0) { throw 'Atlas backport build failed' }
-    New-Item -ItemType Directory -Path $atlasOut -Force | Out-Null
-    Copy-Item (Join-Path $repoRoot 'plugins/Atlas/bin/Release/net10.0-windows7.0/Atlas.dll') $atlasOut -Force
-    Copy-Item (Join-Path $repoRoot 'plugins/Atlas/Localization') $atlasOut -Recurse -Force
-    foreach ($name in @('Atlas','LootTracker')) {
-        $dest = Join-Path $pluginsOut $name
-        New-Item -ItemType Directory -Path $dest -Force | Out-Null
-        Copy-Item (Join-Path $repoRoot "plugins/$name/plugin.json") $dest -Force
-        if ($name -eq 'LootTracker') {
-            Copy-Item (Join-Path $repoRoot 'plugins/LootTracker/metaArt.json') $dest -Force
-            $loc = Join-Path $dest 'Localization'
-            New-Item -ItemType Directory -Path $loc -Force | Out-Null
-            # The 1.5.20 plugin ZIP is created from pluginsOut, not the localized host tree.
-            $lt = Join-Path $repoRoot 'localization/overlays/LootTracker'
-            $texts = Get-Content (Join-Path $lt 'zh-CN.json') -Raw | ConvertFrom-Json -AsHashtable
-            $legacy = Get-Content (Join-Path $lt 'legacy.json') -Raw | ConvertFrom-Json -AsHashtable
-            foreach ($key in $legacy.Keys) { $texts[$key] = $legacy[$key].zh }
-            $texts | ConvertTo-Json | Set-Content (Join-Path $loc 'zh-CN.json') -Encoding utf8
+if (-not $SkipExtraPlugins) {
+    $extraScript = Join-Path $PSScriptRoot 'build-extra-plugins.py'
+    if (Test-Path -LiteralPath $extraScript) {
+        Write-Host "=== Building $($lock.communityPlugins.Count) community plugins and Radar ==="
+        $pyArgs = @($extraScript, '--gamehelper-dir', $GameHelperDir, '--output-dir', $OutputDir, '--repo-root', $repoRoot)
+        foreach ($cacheDir in $ExtraSrcCache) {
+            if (-not [string]::IsNullOrWhiteSpace($cacheDir)) {
+                $pyArgs += @('--src-cache', $cacheDir)
+            }
         }
-        if ($RunSimplifier) { Copy-Item "$dest/*" (Join-Path $GameHelperDir "Plugins/$name") -Recurse -Force }
-    }
+        $env:PYTHONUTF8 = '1'
+        & python @pyArgs
+        if ($LASTEXITCODE -ne 0) { throw "Extra community plugins build failed (exit $LASTEXITCODE)" }
+        $plugins += @($lock.communityPlugins.Keys) + @('Radar')
+    } else { throw 'Community plugin builder not found' }
 }
 
 # Pre-fetch verified HTTP 200 chaos.png icon for RitualHelper
@@ -218,6 +202,9 @@ if ($RunSimplifier) {
 
     $gsDll = Get-ChildItem (Join-Path $repoRoot 'tools\GhSimplifier\bin\Release') -Recurse -Filter 'GhSimplifier.dll' | Select-Object -First 1
     if (-not $gsDll) { throw 'GhSimplifier.dll not found after build' }
+
+    Copy-Item -LiteralPath (Join-Path $repoRoot 'localization/fonts/GameHelperCN-Medium.ttf') -Destination (Join-Path $GameHelperDir 'fonts') -Force
+    Copy-Item -LiteralPath (Join-Path $repoRoot 'localization/fonts/OFL.txt') -Destination (Join-Path $GameHelperDir 'licenses/GameHelperCN-OFL.txt') -Force
 
     # Simplify upstream GameHelper & other plugins FIRST so GhSimplifier never rewrites
     # intentional Traditional+Simplified client matchers inside our 8 custom/patched plugins.
@@ -248,56 +235,37 @@ if ($RunSimplifier) {
         $env:PYTHONUTF8 = '1'
         & python $locScript --upstream $GameHelperDir --repo $repoRoot --version $PackageVersion --report $LocalizationReport
         if ($LASTEXITCODE -ne 0) { throw "Localization step failed (exit $LASTEXITCODE)" }
-        if ($useBundle) {
-            # Both archives must carry the final overlays, not the plugin project's older copies.
-            foreach ($p in ($plugins + @('PlayerBuffBar','AutoHotKeyTrigger','Radar','PoBCompare'))) {
-                $zh = Join-Path $GameHelperDir "Plugins/$p/Localization/zh-CN.json"
-                if (Test-Path -LiteralPath $zh) {
-                    $dest = Join-Path $pluginsOut "$p/Localization"
-                    New-Item -ItemType Directory -Path $dest -Force | Out-Null
-                    Copy-Item -LiteralPath $zh -Destination $dest -Force
-                }
-            }
+        $report = Get-Content $LocalizationReport -Raw | ConvertFrom-Json
+        if ($report.summary.untranslatedKeys -or $report.summary.rootUntranslatedCount) {
+            throw "Untranslated strings. See $LocalizationReport"
         }
     }
 
-    # Write launcher update.state.json & update.package.json so MordWraith's launcher recognizes
-    # this version as already installed and does NOT re-download raw upstream ZIP on first start
-    # (which would wipe out patched GameHelper.dll, plugin display names, and CN plugins).
-    $chHistPath = Join-Path $GameHelperDir 'changelog-history.json'
-    if (Test-Path $chHistPath) {
-        try {
-            $chHist = Get-Content $chHistPath -Raw | ConvertFrom-Json
-            $relEntry = $chHist.releases | Where-Object { $_.version -eq $PackageVersion } | Select-Object -First 1
-            if (-not $relEntry) { $relEntry = $chHist.releases | Select-Object -First 1 }
-            $published = ''
-            if ($relEntry -and $null -ne $relEntry.published) {
-                if ($relEntry.published -is [DateTime]) {
-                    $published = $relEntry.published.ToUniversalTime().ToString('o')
-                } else {
-                    $published = [string]$relEntry.published
-                }
-            }
-            $pkgHash = ''
-            if (-not [string]::IsNullOrWhiteSpace($UpstreamZipPath) -and (Test-Path $UpstreamZipPath)) {
-                $pkgHash = (Get-FileHash $UpstreamZipPath -Algorithm SHA256).Hash
-            }
-            if (-not [string]::IsNullOrWhiteSpace($published)) {
-                $stateObj = [ordered]@{
-                    lastPublished = $published
-                    lastVersion   = $PackageVersion
-                }
-                if (-not [string]::IsNullOrWhiteSpace($pkgHash)) {
-                    $stateObj['packageHash'] = $pkgHash
-                    @{ packageHash = $pkgHash } | ConvertTo-Json | Set-Content (Join-Path $GameHelperDir 'update.package.json') -Encoding utf8
-                }
-                $stateObj | ConvertTo-Json | Set-Content (Join-Path $GameHelperDir 'update.state.json') -Encoding utf8
-                Write-Host "Wrote update.state.json (v$PackageVersion, published=$published, hash=$pkgHash) to prevent launcher overwrite."
-            }
-        } catch {
-            Write-Warning "Failed to write update.state.json: $($_.Exception.Message)"
-        }
+    # Apply only display rules after every plugin is in place. A separate readback
+    # scans the actual output so that the audit cannot rely on in-memory changes.
+    $uiReport = Join-Path $OutputDir 'visible-remaining.json'
+    & dotnet $gsDll.FullName visible $GameHelperDir $uiReport (Join-Path $repoRoot 'localization/visible.json')
+    if ($LASTEXITCODE -ne 0) { throw 'Applying display rules failed' }
+    & dotnet $gsDll.FullName visible $GameHelperDir $uiReport
+    if ($LASTEXITCODE -ne 0) { throw 'Scanning translated assemblies failed' }
+    if (-not $SkipLocalization) {
+        & python (Join-Path $PSScriptRoot 'audit_display.py') $GameHelperDir $uiReport $LocalizationReport
+        if ($LASTEXITCODE -ne 0) { throw 'Review new English captions before release' }
     }
+    & dotnet run --project (Join-Path $repoRoot 'tools/EssenceTests') -c Release "-p:EssenceDir=$managed/EssenceDetector" @extraRestore
+    if ($LASTEXITCODE -ne 0) { throw 'Essence tracker regression tests failed' }
+
+    # Keep the original distribution identity so the launcher recognizes the installed build.
+    $state = [ordered]@{ lastPublished=$lock.baseDistribution.trackedPublishedUtc; lastVersion=$PackageVersion; packageHash=$bundle.baseSHA256.ToUpperInvariant() }
+    $state | ConvertTo-Json | Set-Content (Join-Path $GameHelperDir 'update.state.json') -Encoding utf8
+    @{ packageHash=$state.packageHash } | ConvertTo-Json | Set-Content (Join-Path $GameHelperDir 'update.package.json') -Encoding utf8
+    & dotnet $gsDll.FullName verify-load $GameHelperDir
+    if ($LASTEXITCODE -ne 0) { throw 'CLR plugin load failed' }
+    $proof = Join-Path $repoRoot 'tools/FontProof'
+    & dotnet build $proof -c Release --nologo "-p:GameHelperDir=$GameHelperDir" @extraRestore
+    if ($LASTEXITCODE -ne 0) { throw 'Font proof build failed' }
+    & dotnet (Join-Path $proof 'bin/Release/net10.0-windows/FontProof.dll') $GameHelperDir (Join-Path $repoRoot 'localization')
+    if ($LASTEXITCODE -ne 0) { throw 'Font coverage failed' }
 }
 
 if ($CreateZip) {
@@ -318,19 +286,12 @@ if ($CreateZip) {
     Copy-Item -LiteralPath (Join-Path $repoRoot 'localization/standalone/README.md') -Destination $optionalOut -Force
 
     $pluginsZip = Join-Path $OutputDir "PoE2-GameHelper-CN-Plugins-$PackageVersion.zip"
-    if (Test-Path $pluginsZip) { Remove-Item $pluginsZip -Force }
-    Compress-Archive -Path $pluginsOut, $optionalOut -DestinationPath $pluginsZip -CompressionLevel Optimal
-    Write-Host "Created plugins archive (extract to GameHelper root): $pluginsZip"
-
-    if ($RunSimplifier) {
-        $fullZip = Join-Path $OutputDir "PoE2-GameHelper-CN-Full-$PackageVersion.zip"
-        if (Test-Path $fullZip) { Remove-Item $fullZip -Force }
-        Compress-Archive -Path "$GameHelperDir\*", $optionalOut -DestinationPath $fullZip -CompressionLevel Optimal
-        Write-Host "Created full CN archive: $fullZip"
-    }
+    $fullZip = Join-Path $OutputDir "PoE2-GameHelper-CN-Full-$PackageVersion.zip"
+    # Read both packages from the final tree, including the rebuilt Radar and all shared resources.
+    & python (Join-Path $PSScriptRoot 'supply.py') pack $GameHelperDir $optionalOut $pluginsZip $fullZip
+    if ($LASTEXITCODE -ne 0) { throw 'Archive creation failed' }
     $verify = Join-Path $repoRoot 'scripts/verify_release.py'
-    $archives = @($pluginsZip)
-    if ($RunSimplifier) { $archives += $fullZip }
+    $archives = @($pluginsZip, $fullZip)
     & python $verify --version $PackageVersion @archives
     if ($LASTEXITCODE -ne 0) { throw "Release checks failed (exit $LASTEXITCODE)" }
 }

@@ -440,6 +440,7 @@ internal static class Program
 
         return cmd switch
         {
+            "visible" => VisibleText.Run(rootDir, args[2], args.Length >= 4 ? args[3] : null),
             "audit" => RunAudit(rootDir),
             "probe" => RunProbe(rootDir),
             "convert" => RunConvert(rootDir),
@@ -642,14 +643,8 @@ internal static class Program
         ConvertCoreAndPluginConfigs(rootDir);
         ConvertDataJsonAndIniFiles(rootDir);
         ConvertAllDllStrings(rootDir);
-        try
-        {
-            LocalizePluginDisplayNames(rootDir);
-        }
-        catch (Exception ex)
-        {
-            Console.WriteLine($"  [WARN] Plugin display-name localization skipped: {ex.Message}");
-        }
+        LocalizePluginDisplayNames(rootDir);
+        ChineseDefaults.Apply(rootDir);
         CleanUpdateFileHashes(rootDir);
         Console.WriteLine("=== CONVERT COMPLETED ===");
         return 0;
@@ -1010,10 +1005,13 @@ internal static class Program
         {
             var obj = JsonNode.Parse(File.ReadAllText(coreSettingsPath, Encoding.UTF8))!.AsObject();
             obj["UiLanguage"] = 10; // GameHelper.Localization.OverlayLanguage.ChineseSimplified
-            obj["FontPathName"] = @"C:\Windows\Fonts\msyh.ttc";
+            obj["FontPathName"] = ChineseDefaults.Font;
+            obj["FontSize"] = ChineseDefaults.Size;
+            obj["FontCustomGlyphRange"] = "";
+            obj["UniversalFont"] = true;
             obj["FontLanguage"] = 2; // ClickableTransparentOverlay.FontGlyphRangeType.ChineseFull (full CJK to prevent missing glyphs in PoE2 mods)
             WriteAllTextSafe(coreSettingsPath, obj.ToJsonString(PrettyJsonOptions) + Environment.NewLine, Utf8NoBom);
-            Console.WriteLine("  configs\\core_settings.json updated: UiLanguage=10 (ChineseSimplified), FontPathName=C:\\Windows\\Fonts\\msyh.ttc, FontLanguage=2 (ChineseFull)");
+            Console.WriteLine("  configs\\core_settings.json updated: UiLanguage=10 (ChineseSimplified), FontPathName=fonts/GameHelperCN-Medium.ttf, FontLanguage=2 (ChineseFull)");
         }
 
         string pluginsJsonPath = Path.Combine(rootDir, "configs", "plugins.json");
@@ -1408,7 +1406,7 @@ internal static class Program
             string font = cs["FontPathName"]?.GetValue<string>() ?? "";
             int flang = cs["FontLanguage"]?.GetValue<int>() ?? -1;
             Console.WriteLine($"  core_settings.json: UiLanguage={lang}, FontPathName={font}, FontLanguage={flang}");
-            if (lang != 10 || !font.EndsWith("msyh.ttc", StringComparison.OrdinalIgnoreCase) || flang != 2)
+            if (lang != 10 || !font.EndsWith(ChineseDefaults.Font, StringComparison.OrdinalIgnoreCase) || flang != 2)
             {
                 Console.WriteLine("  FAIL: core_settings.json values unexpected");
                 issues++;

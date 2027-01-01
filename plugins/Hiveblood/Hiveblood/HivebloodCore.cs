@@ -295,7 +295,7 @@ public sealed class HivebloodCore : PCore<HivebloodSettings>
 		if (base.Settings.DebugStatusLine && !string.IsNullOrEmpty(lastStatus))
 		{
 			uint shadowColor = ImGui.ColorConvertFloat4ToU32(base.Settings.ShadowColor);
-			Vector2 pos = vector + new Vector2(0f, 36f);
+			Vector2 pos = vector + new Vector2(0f, num2 * (string.IsNullOrEmpty(line2) ? 1f : 1.9f) + 5f);
 			DrawShadowedText(foregroundDrawList, font, num2 * 0.8f, pos, shadowColor, ImGui.ColorConvertFloat4ToU32(new Vector4(0.7f, 0.7f, 0.7f, 1f)), lastStatus);
 		}
 	}
@@ -318,13 +318,13 @@ public sealed class HivebloodCore : PCore<HivebloodSettings>
 		Vector2 overlayScreenPosition = base.Settings.OverlayScreenPosition;
 		Vector4 color = ResolveOverlayColor();
 		Vector2 vector = ImGui.CalcTextSize(line);
-		float num2 = vector.X;
-		float num3 = vector.Y * (num / Math.Max(ImGui.GetFontSize(), 1f));
+		float num2 = vector.X * num;
+		float num3 = vector.Y * num;
 		if (!string.IsNullOrEmpty(line2))
 		{
 			Vector2 vector2 = ImGui.CalcTextSize(line2);
-			num2 = MathF.Max(num2, vector2.X);
-			num3 += vector2.Y * (num / Math.Max(ImGui.GetFontSize(), 1f)) * 0.9f + 2f;
+			num2 = MathF.Max(num2, vector2.X * num * 0.9f);
+			num3 += vector2.Y * num * 0.9f + 2f;
 		}
 		DrawOverlayLines(foregroundDrawList, font, fontSize, num, overlayScreenPosition, color, line, line2);
 		Vector2 vector3 = overlayScreenPosition - new Vector2(4f, 4f);
@@ -335,7 +335,7 @@ public sealed class HivebloodCore : PCore<HivebloodSettings>
 		Vector2 vector6 = new Vector2(overlayScreenPosition.X, overlayScreenPosition.Y - vector5.Y - 6f);
 		foregroundDrawList.AddText(vector6 + Vector2.One, ImGuiHelper.Color(new Vector4(0f, 0f, 0f, 0.9f)), text);
 		foregroundDrawList.AddText(vector6, ImGuiHelper.Color(new Vector4(0.75f, 0.9f, 1f, 0.95f)), text);
-		ImGui.SetNextWindowPos(overlayScreenPosition, (ImGuiCond)1);
+		ImGui.SetNextWindowPos(vector3, (ImGuiCond)1);
 		ImGui.SetNextWindowSize(new Vector2(num2 + 8f, num3 + 8f), (ImGuiCond)1);
 		ImGui.PushStyleVar((ImGuiStyleVar)2, Vector2.Zero);
 		ImGui.PushStyleVar((ImGuiStyleVar)4, 0f);
@@ -406,7 +406,7 @@ public sealed class HivebloodCore : PCore<HivebloodSettings>
 		DrawShadowedText(fg, font, fontSize, pos, shadowColor, textColor, line1);
 		if (!string.IsNullOrEmpty(line2))
 		{
-			Vector2 pos2 = pos + new Vector2(0f, ImGui.CalcTextSize(line1).Y * (scale / Math.Max(ImGui.GetFontSize(), 1f)) + 2f);
+			Vector2 pos2 = pos + new Vector2(0f, ImGui.CalcTextSize(line1).Y * scale + 2f);
 			DrawShadowedText(fg, font, fontSize * 0.9f, pos2, shadowColor, textColor, line2);
 		}
 	}

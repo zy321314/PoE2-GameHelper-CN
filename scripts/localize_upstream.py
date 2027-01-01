@@ -203,6 +203,9 @@ def build_translation_memory(upstream, repo, overlay_root, manual_tm):
     root_ov = load_dict(os.path.join(overlay_root, '_root', 'zh-CN.json'))
     ingest(root_en, root_ov)
 
+    # Do not let directory order decide which meaning of an ambiguous term is used.
+    for term in conflicts:
+        pairs.pop(term, None)
     # Manual glossary wins.
     for k, v in (manual_tm or {}).items():
         if isinstance(k, str) and isinstance(v, str) and v.strip():
@@ -226,8 +229,8 @@ def process_dir(label, loc_dir, overlay_path, tm, write=True):
     existing = load_json(zh_path) or {}
     overlay = load_overlay(overlay_path, en) if overlay_path else None
 
-    if overlay is None and not os.path.isfile(zh_path):
-        # No overlay and no zh-CN.json -> nothing to do (plugin has no localization).
+    if overlay is None and not en and not os.path.isfile(zh_path):
+        # An English-only resource still needs translation and must enter the report.
         return None
 
     merged, stats = merge_localization(en, existing, overlay or {}, tm, has_overlay=overlay is not None)
@@ -238,7 +241,7 @@ def process_dir(label, loc_dir, overlay_path, tm, write=True):
             if sorted(re.findall(pattern, source)) != sorted(re.findall(pattern, merged[key])):
                 raise ValueError(f'{label}.{key}: format arguments differ between en-US and zh-CN')
     changed = False
-    if write and (overlay is not None or os.path.isfile(zh_path)):
+    if write and (en or overlay is not None or os.path.isfile(zh_path)):
         changed = write_json_if_changed(zh_path, merged)
 
     en_keys = [k for k, v in en.items() if is_translatable(v)]

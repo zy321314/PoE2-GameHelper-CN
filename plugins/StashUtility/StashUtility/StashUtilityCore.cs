@@ -687,9 +687,9 @@ public sealed class StashUtilityCore : PCore<StashUtilitySettings>
 				if (ImGui.BeginCombo(base.PluginText.T("stashutility.add_waystone_mod", "Add Waystone Mod"), base.PluginText.T("stashutility.select_from_database", "Select from database...")))
 				{
 					ImGui.InputTextWithHint("##searchWaystone", base.PluginText.T("stashutility.search_database", "Search database..."), ref waystoneSearchTerm, 64u);
-					foreach (WaystoneMod item5 in ModDatabase.AllWaystoneMods.Where((WaystoneMod m) => m.Name.Contains(waystoneSearchTerm, StringComparison.OrdinalIgnoreCase) || m.Id.Contains(waystoneSearchTerm, StringComparison.OrdinalIgnoreCase)).ToList())
+					foreach (WaystoneMod item5 in ModDatabase.AllWaystoneMods.Where((WaystoneMod m) => m.Name.Contains(waystoneSearchTerm, StringComparison.OrdinalIgnoreCase) || CnDisplay.Text(m.Name).Contains(waystoneSearchTerm, StringComparison.OrdinalIgnoreCase) || m.Id.Contains(waystoneSearchTerm, StringComparison.OrdinalIgnoreCase)).ToList())
 					{
-						if (ImGui.Selectable(item5.Name + "##" + item5.Id) && !base.Settings.BadModPatterns.Contains(item5.Id) && !base.Settings.GoodModPatterns.Contains(item5.Id))
+						if (ImGui.Selectable(CnDisplay.Text(item5.Name) + "##" + item5.Id) && !base.Settings.BadModPatterns.Contains(item5.Id) && !base.Settings.GoodModPatterns.Contains(item5.Id))
 						{
 							base.Settings.BadModPatterns.Add(item5.Id);
 							((PCore<StashUtilitySettings>)this).SaveSettings();
@@ -826,7 +826,7 @@ public sealed class StashUtilityCore : PCore<StashUtilitySettings>
 						};
 						List<TabletMod> source = ModDatabase.AllTabletMods.Where(predicate).ToList();
 						ImGui.InputTextWithHint("##search" + text5, base.PluginText.F("stashutility.tablet.search_category", "Search {0} Mods...", new object[1] { text4 }), ref tabletSearchTerm, 64u);
-						List<TabletMod> source2 = source.Where((TabletMod m) => m.Name.Contains(tabletSearchTerm, StringComparison.OrdinalIgnoreCase) || m.Id.Contains(tabletSearchTerm, StringComparison.OrdinalIgnoreCase)).ToList();
+						List<TabletMod> source2 = source.Where((TabletMod m) => m.Name.Contains(tabletSearchTerm, StringComparison.OrdinalIgnoreCase) || CnDisplay.Text(m.Name).Contains(tabletSearchTerm, StringComparison.OrdinalIgnoreCase) || m.Id.Contains(tabletSearchTerm, StringComparison.OrdinalIgnoreCase)).ToList();
 						List<TabletMod> list2 = source2.Where((TabletMod m) => m.Affix == "prefix").ToList();
 						List<TabletMod> list3 = source2.Where((TabletMod m) => m.Affix == "suffix").ToList();
 						if (ImGui.BeginTable("Table_" + text5, 2, (ImGuiTableFlags)25088))
@@ -922,7 +922,20 @@ public sealed class StashUtilityCore : PCore<StashUtilitySettings>
 						}
 					})
 					{
-						if (!ImGui.BeginTabItem(item8.Key))
+						// Keep category keys stable for filters, saved profiles and ImGui IDs.
+						var jewelTab = item8.Key switch
+						{
+							"Sapphire" => "蓝宝石",
+							"Ruby" => "红宝石",
+							"Emerald" => "绿宝石",
+							"Diamond" => "钻石",
+							"Time-Lost Sapphire" => "失落时光蓝宝石",
+							"Time-Lost Ruby" => "失落时光红宝石",
+							"Time-Lost Emerald" => "失落时光绿宝石",
+							"Time-Lost Diamond" => "失落时光钻石",
+							_ => item8.Key,
+						};
+						if (!ImGui.BeginTabItem(jewelTab + "###" + item8.Key))
 						{
 							continue;
 						}
@@ -1007,7 +1020,7 @@ public sealed class StashUtilityCore : PCore<StashUtilitySettings>
 									jewelCategorySelectedIndices[text6] = 0;
 								}
 								string filter = jewelCategorySearchTerms[text6];
-								List<JewelMod> list5 = (string.IsNullOrWhiteSpace(filter) ? list4 : list4.Where((JewelMod m) => m.Name.Contains(filter, StringComparison.OrdinalIgnoreCase) || m.Id.Contains(filter, StringComparison.OrdinalIgnoreCase)).ToList());
+								List<JewelMod> list5 = (string.IsNullOrWhiteSpace(filter) ? list4 : list4.Where((JewelMod m) => m.Name.Contains(filter, StringComparison.OrdinalIgnoreCase) || CnDisplay.Text(m.Name).Contains(filter, StringComparison.OrdinalIgnoreCase) || m.Id.Contains(filter, StringComparison.OrdinalIgnoreCase)).ToList());
 								ImGui.SetNextItemWidth(220f);
 								if (ImGui.InputText("Search Mod##search_" + text6, ref filter, 100u))
 								{
@@ -1017,14 +1030,14 @@ public sealed class StashUtilityCore : PCore<StashUtilitySettings>
 								if (list5.Count > 0)
 								{
 									int num8 = Math.Clamp(jewelCategorySelectedIndices[text6], 0, list5.Count - 1);
-									string name2 = list5[num8].Name;
-									ImGui.SetNextItemWidth(450f);
+									string name2 = CnDisplay.Text(list5[num8].Name);
+									ImGui.SetNextItemWidth(Math.Clamp(ImGui.GetContentRegionAvail().X - ImGui.CalcTextSize("选择词缀").X - 20f, 90f, 540f));
 									if (ImGui.BeginCombo("Select Mod##combo_" + text6, name2))
 									{
 										for (int num9 = 0; num9 < list5.Count; num9++)
 										{
 											bool flag3 = num9 == num8;
-											if (ImGui.Selectable(list5[num9].Name, flag3))
+											if (ImGui.Selectable(CnDisplay.Text(list5[num9].Name) + "##" + list5[num9].Id, flag3))
 											{
 												jewelCategorySelectedIndices[text6] = num9;
 											}
@@ -1061,7 +1074,7 @@ public sealed class StashUtilityCore : PCore<StashUtilitySettings>
 											((PCore<StashUtilitySettings>)this).SaveSettings();
 										}
 										ImGui.SameLine();
-										ImGui.TextUnformatted(item9.Name);
+										ImGui.TextUnformatted(CnDisplay.Text(item9.Name));
 										if (item9.MinRoll != item9.MaxRoll)
 										{
 											ImGui.Indent(25f);
@@ -2923,7 +2936,7 @@ public sealed class StashUtilityCore : PCore<StashUtilitySettings>
 			string id = currentList[i];
 			WaystoneMod? waystoneMod = ModDatabase.AllWaystoneMods.FirstOrDefault((WaystoneMod m) => m.Id == id);
 			TabletMod tabletMod = ModDatabase.AllTabletMods.FirstOrDefault((TabletMod m) => m.Id == id);
-			string text = waystoneMod?.Name ?? tabletMod?.Name ?? id;
+			string text = CnDisplay.Text(waystoneMod?.Name ?? tabletMod?.Name ?? id);
 			ImGui.PushID(title + id);
 			if (ImGui.Button("X"))
 			{
@@ -3581,7 +3594,7 @@ public sealed class StashUtilityCore : PCore<StashUtilitySettings>
 		bool flag = profile.GoodModPatterns.Contains(mod.Id);
 		bool flag2 = profile.BadModPatterns.Contains(mod.Id);
 		bool flag3 = profile.GodModPatterns.Contains(mod.Id);
-		ImGui.TextWrapped(mod.Name.Replace("%", "%%"));
+		ImGui.TextWrapped(CnDisplay.Text(mod.Name).Replace("%", "%%"));
 		if (ImGui.Checkbox(base.PluginText.Label("stashutility.tablet.good", "Good", "g_" + tabId + "_" + mod.Id), ref flag))
 		{
 			if (flag)

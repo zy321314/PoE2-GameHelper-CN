@@ -1,91 +1,86 @@
-# PoE2-GameHelper-CN
+# PoE2 GameHelper 简体中文维护版
 
-《流放之路 2》（Path of Exile 2 1.0+）GameHelper 插件简体中文适配与自研合集，配套全量插件汉化 overlay、翻译记忆库、自动简体化工具（`GhSimplifier`）与 GitHub Actions 上游自动同步构建流水线。
+[下载最新发行版](https://github.com/zy321314/PoE2-GameHelper-CN/releases/latest) · [查看自动构建](https://github.com/zy321314/PoE2-GameHelper-CN/actions/workflows/upstream-sync-cn.yml) · [更新记录](CHANGELOG.md) · [汉化报告](localization-report.json) · [上游清单](upstream-sources.json)
 
-## GameHelper 1.6.0 中文版 / GH2 3.1.0
+适用于 Windows x64 的《流放之路 2》GameHelper 中文分支，基于 [Chanchangaoshou 的中文项目](https://github.com/Chanchangaoshou/PoE2-GameHelper-CN) 和 [MordWraith 的主程序发行版](https://github.com/MordWraith/Gamehelper)。本分支同时跟踪主程序与插件，使用配套的核心、偏移库和启动器。每个发行标签都保留当次的源码提交号、插件版本和压缩包校验值。
 
-**[下载最新中文版](https://github.com/Chanchangaoshou/PoE2-GameHelper-CN/releases/latest)**
+## 下载与升级
 
-- **主程序同步至 `MordWraith/Gamehelper 1.6.0` + `Gordin/GameHelper2 v3.1.0`**：内置 `Radar`（Steppe/Mire Boss 竞技场、抵达后隐藏预估深渊坑、阿兹莫里鬼火修复、手柄地图诊断）、`PoBCompare`（悬停天赋树预览、基底伤害与时间迷失珠宝半径）与 `PlayerBuffBar`/`AutoHotKeyTrigger` 荣耀支持；保留 MordWraith 启动器并隐藏 Gordin 独立更新页防止误覆盖；`GhSimplifier` 自动对 `GameHelper.dll` 注入 `JsonHelper.ObjectCreationHandling.Replace` 补丁，跨版本根治 `core_settings.json` 列表重启膨胀。
-- **整包 Full**：含 `GH2 3.1.0` 主程序和 **43 个插件**，适合新安装或整包升级。**插件包 Plugins**：含 30 个编译/独立中文插件及 `AutoHotKeyTrigger`、`PlayerBuffBar`、`Radar`、`PoBCompare` 译文，不含主程序。两包都不附个人配置、缓存、日志或备份。
-- 独立插件集成 `Atlas 1.0.18`（非每帧重算路线与增量读取/异步存盘性能优化、藏身处 NEW/高价值提醒、筛选增强）、`RunecraftHelper 1.0.11`（按插槽数保留石碑）、`LootTracker 1.0.7`（排除背包格子）和 `SekhemaHelper 1.0.1`；另集成 **16 款完整简体汉化社区插件**（均针对 `GH2 3.1.0` 编译，含 `AtlasWorldMap 1.0.2`、`LootValuePlus 1.0.8`、`RemnantRunes 1.2.0`、`ItemHighlight 0.7.0`、`ExchangeHelper 1.4.0`、`WellWise`、`SquireInfo`、`XPBar`、`AffinityFlow`、`Inspector`、`MapKillCounter`、`AutoPotion`、`AreaTracker`、`AtlasRecruits`、`OutpostHelper`、`RecruitTracker`）。同类重叠插件请在插件管理中按需单选启用。
-- 若单独更新插件，可按[语言恢复说明](localization/standalone/README.md)复制对应文件。不要将 `Optional-zh-CN` 整个目录覆盖到 `Plugins`。
+| 发行附件 | 适用情况 |
+| --- | --- |
+| `PoE2-GameHelper-CN-Full-<版本>.zip` | **新安装、跨版本升级或修复主界面中文时选这个**。含 `GameHelper.exe`、`GameHelper.App.exe`、主程序依赖、插件和字体。 |
+| `PoE2-GameHelper-CN-Plugins-<版本>.zip` | 已安装同版中文主程序，仅需更新插件时使用。包含同一套插件及中文字体，不更新主程序、语言默认值或启动器。 |
+| `SHA256SUMS.txt` | 记录两个压缩包的 SHA-256。可用 PowerShell 的 `Get-FileHash -Algorithm SHA256 -LiteralPath '压缩包路径'` 核对。 |
 
-### 1. 中文适配与重写项目（本版构建其中 10 个）
+1. 安装 .NET 10 桌面运行时（x64）。退出 GameHelper 和启动器，升级前备份整个旧目录，包括 `configs`、插件配置和窗口布局。
+2. 将所选 ZIP 解压到程序目录，确保 `Plugins` 和 `GameHelper.exe` 在同一级。升级时保留自己的设置。两个包均不附带个人配置、日志或缓存。
+3. 运行 `GameHelper.exe`。已有配置优先于首次启动默认值。需要切换字体时，选择简体中文界面、完整中文字符集（`ChineseFull`）和 `fonts/GameHelperCN-Medium.ttf`，建议从 18 px 开始。
+4. 在插件管理中按需启用。建议 `Atlas` 与 `Atlas2`、`AutoPot` 与 `AutoPotion` 各选一个。多套估价、血条或拾取记录插件同时显示时也可能重叠。
 
-| 插件 | 类型 | 核心适配、修复与汉化 |
-| :--- | :--- | :--- |
-| `EssenceDetector` | 自研 | 剧情/异界四层内存精华检测、左上角词缀与野兽精魂保留悬浮窗、18px 字体自适应 |
-| `RunecraftHelper` | 旧定制版源码，本版不编入 | 修复大地图 Z 轴错位、3D 视锥翻转、超宽屏/Radar 校准同步、Stat 13235 与墙边安全余量、全简体化 |
-| `RitualHelper` | 修复+汉化 | 同步 PoE 2 `1.0.0c` 祭祀网格 `[80, 13]` 路径、修复 `Greater Exalted Orb` 15 倍汇率污染、`BaseItemTypeId` 语言无关路径映射、防背包误抓、堆叠计价与 `chaos.png` 图标修复；仅显示价格标签（已移除诊断定价多行调试文本） |
-| `StashValueByZx0` | 修复+汉化 | 修复 1.0 槽位偏移 `1272 -> 1248` 动态探测、自动迁移旧赛季、精确汇率与中文映射 |
-| `StashUtility` | 修复+汉化 | 修复繁简中文客户端引路石 `MapKeyTier15`/`階級` 阶数解析为 0 导致的高亮失效，补强珠宝/石板中文与路径兼容，全量简体语言文件 |
-| `Hiveblood` | 重写+汉化 | 正则扩展匹配繁简中文「巢裔之血」与全角冒号/倒置语序，全界面中文化 |
-| `LootValue` | 修复+汉化 | 同步 `3.0.13` 战争战利品（War Spoils）估价、`1.0.0c` `[80, 13]` 祭祀网格路径、修复 15 倍汇率污染、新增 `BaseItemTypeId` 中文路径映射 |
-| `WSCrafter` | 重写+汉化 | 优先偏移 `1248`，精确匹配普通崇高石并拒绝 `Greater`/`Perfect Exalted Orb`，自动化/调试/表格界面全中文化 |
-| `Autopot` | 重写+汉化 | 原版纯英文，重写为 `PluginText` 本地化架构并新增 `Localization/{en-US,zh-CN}.json`（73 键，逻辑模式/状态/原因全中文） |
-| `SimpleBars` | 重写+汉化 | 原版纯英文，重写为 `PluginText` 本地化架构并新增 `Localization/{en-US,zh-CN}.json`（70 键，设置项/血条标签全中文） |
-| `NearestEnemyHighlight` | 重写+汉化 | 「最近敌人调试」窗口、提示与配置界面全中文化 |
+中文更新在本仓库的 Releases 发布。原版更新器可能覆盖中文文件，建议从本页更新。单独替换过独立插件时参阅[语言恢复说明](localization/standalone/README.md)。如需回退，先退出程序，把当前目录移开后恢复完整备份，避免留下新版独有的插件。
 
-### 2. 中文语言覆盖
+## 这个分支改了什么
 
-- `localization/overlays/_root/zh-CN.json` 提供主界面、插件安装与更新、Git 操作、日志和 56 条插件显示名。原插件名仍用于内部标识。
-- CampaignHelper、McpBridge、QuickStash 和 Wisps 仅在对应插件存在时应用，不随本次发布安装。仓库中 `plugins/Atlas` 和 `plugins/LootTracker` 的 1.0.1 回移资源仅用于旧版 1.5.20。
-- 对于同名但原文变化的键，按 `legacy.json` 中的英文原文精确匹配旧译文，避免混用崇高石和混沌石，或给旧版征服者显示多余的占位符。构建会检查中英文格式参数是否一致。
-- 其余外部插件的硬编码文字不在语言包覆盖范围内。仓库不分发用户的配置、缓存或游戏数据。
+- **新增六个插件**。剧情导航、拾取账本、伤害统计、猎首增益追踪、移动方向指示和阿兹莫里鬼火均纳入源码跟踪和中文构建。
+- **界面与雷达**。除语言包外，还处理设置、提示、动态拼接片段和插件显示名。首版核对了 420 个雷达目标及 520 条剧情导航文本。保留内部匹配键、图标路径、格式参数和控件 ID。仓库工具支持按中文、英文或编号搜索词缀。
+- **中文字体**。附带中文字体和 OFL 授权，按程序目录解析相对路径。构建时生成实际 ImGui 字体图集，检查字形和符号回退。部分窗口改用实际文字宽度布局。
+- **精华定位**。优先使用当前实体坐标。渲染坐标尚未就绪时尝试位置组件和地形高度。若游戏只提供预加载或地形线索，无法保证进图就知道精确坐标。远处目标卸载后提示上次位置，已开启晶柱、死亡怪物和残留特效不再单独证明精华仍存在。多处遭遇分别跟踪，近距离连续确认目标消失后清理标记。
 
-## 自动上游同步、自动汉化与更新记录
+汉化报告的覆盖率按英文语言表键计算。没有语言表的插件另做程序集显示文字检查。实时生成的名称、玩家输入和第三方服务返回内容可能保留原文。离线加载和回归测试不能代替实际游戏验证。请自行确认游戏服务规则及使用风险，本项目不保证账号安全。
 
-- **上游清单**：[upstream-sources.json](upstream-sources.json) 追踪 `MordWraith/Gamehelper`（主分发）及 `Gordin/GameHelper2`、`yokkenUA/Atlas`、`yokkenUA/RunecraftHelper`、`yokkenUA/LootTracker`、`yokkenUA/SekhemaHelper`、`MordWraith/RitualHelper` 和 `MordWraith/StashValue`。本版独立插件的版本和 SHA-256 固定在 `standaloneBundle`，仅匹配对应主程序版本时集成。其他独立源的记录不代表已合并其功能代码。
-- **GitHub Actions 自动流水线**：[.github/workflows/upstream-sync-cn.yml](.github/workflows/upstream-sync-cn.yml)
-  - 每 **30 分钟** 自动检查上游 Release Manifest 与各追踪仓库最新提交，实现准实时感知新版本；当 `scripts/`、`localization/`、`plugins/` 或工作流本身有推送时也会立即触发一次完整重建与校验（自动同步机器人提交仅改动记录文件，不会触发循环）。
-  - 检测到 `MordWraith/Gamehelper` 发布新版本时自动执行：
-    1. 下载并解压上游整包，按 Manifest `remove` 列表清理已废弃插件；
-    2. 重新编译本版使用的 CN 插件，校验并集成对应的独立插件发行包；
-    3. 运行 `tools/GhSimplifier` 对整包执行 `convert`（繁转简、合并 `zh-Hant` 缺失键、DLL 字符串简体化、写入 `UiLanguage=10` 与微软雅黑字体配置、为 `GameHelper.dll` 注入 `__CnPluginDisplayName` 使设置界面的插件列表/标题/管理表格读取 `plugin.display.*` 中文名）与 `cleanup`（删除全部繁体残留）；
-    4. 运行 `scripts/localize_upstream.py`：应用 `localization/overlays/` 中文覆盖（并清理上游过时旧键）→ 构建时自动从上游/overlay 现有中英对照生成翻译记忆库（约 1450 条）并合并 `localization/tm/zh-CN.json` 人工术语表，自动补全上游新增键 → 输出 `localization-report.json` 覆盖率报告；
-    5. 校验 ZIP 内的文件路径、隐私排除项及两包共享文件，并通过 .NET 10 CLR `verify-load` 检查插件加载；
-    6. 运行 `scripts/update_changelog.py` 自动在 [CHANGELOG.md](CHANGELOG.md) 追加本次版本记录并生成 Release Notes；
-    7. 将 `upstream-sources.json`、`CHANGELOG.md`、`localization-report.json` 提交并推送到 `main`（提交信息含版本、翻译覆盖率、记忆库补全数与待译键数）；
-    8. 发布中文版 Release（本次为 `v1.6.0-cn`），附带 `PoE2-GameHelper-CN-Full-<版本>.zip` 与 `PoE2-GameHelper-CN-Plugins-<版本>.zip`。
-  - 当追踪仓库出现新提交时自动创建/评论追踪 Issue。
-- **更新记录**：[CHANGELOG.md](CHANGELOG.md) 保留每个 CN 版本的完整记录；`localization-report.json` 记录最近一次自动本地化的逐插件覆盖率与待翻译键。
+## 插件清单
 
-## 本地使用
+本分支首版基于 GameHelper 1.6.1，含 49 个插件。括号内保留原名，方便核对设置与日志。之后的版本以对应发行标签中的清单和更新记录为准。
+
+| 来源和数量 | 插件 |
+| --- | --- |
+| 随主程序集成 · 13 | 阿玛纳姆虚空提示（`AmanamuVoidAlert`）、异界星图 2（`Atlas2`）、光环追踪（`AuraTracker`）、自动热键触发（`AutoHotKeyTrigger`）、征服者（`Conquerors`）、血条显示（`HealthBars`）、拾取助手（`PickupHelper`）、玩家增益条（`PlayerBuffBar`）、PoB 装备对比（`PoBCompare`）、预加载警报（`PreloadAlert`）、雷达（`Radar`）、祭祀灵火警报（`RitualWispAlert`）、世界绘制（`WorldDrawing`） |
+| 中文维护版 · 10 | 自动喝药（`AutoPot`）、精华检测（`EssenceDetector`）、巢裔之血（`Hiveblood`）、掉落估价（`LootValue`）、最近敌人高亮（`NearestEnemyHighlight`）、祭祀助手（`RitualHelper`）、简易状态条（`SimpleBars`）、仓库工具（`StashUtility`）、仓库估价（`StashValueByZx0`）、引路石制作（`WSCrafter`） |
+| 社区源码编译 · 22 | 仓库亲和自动入库（`AffinityFlow`）、区域访问记录（`AreaTracker`）、星图招募列表（`AtlasRecruits`）、异界星图总览（`AtlasWorldMap`）、自动药剂（`AutoPotion`）、剧情导航（`CampaignHelper`）、伤害统计（`DPSMeter`）、通货汇兑助手（`ExchangeHelper`）、猎首增益追踪（`HeadhunterTracking`）、只读数据检查器（`Inspector`）、物品规则高亮（`ItemHighlight`）、拾取账本（`LootLedger`）、奖励及仓库估价增强（`LootValuePlus`）、地图击杀计数（`MapKillCounter`）、招募前哨筛选（`OutpostHelper`）、招募前哨记录（`RecruitTracker`）、探险符文推荐（`RemnantRunes`）、侍从状态（`SquireInfo`）、灵魂之井助手（`WellWise`）、移动方向指示（`WhereAreYouGoing`）、阿兹莫里鬼火（`Wisps`）、经验进度条（`XPBar`） |
+| 独立发行包 · 4 | 异界星图（`Atlas`）、掉落追踪（`LootTracker`）、符文制作助手（`RunecraftHelper`）、塞克玛试炼助手（`SekhemaHelper`） |
+
+`NinjaPricer` 依赖当前配套核心未提供的价格接口，`TempleSolver` 还需要独立脚本引擎。两者只跟踪上游变化，暂未随包分发。
+
+## 自动更新如何运行
+
+[GitHub Actions 工作流](.github/workflows/upstream-sync-cn.yml) 在每小时第 13、43 分钟计划检查一次，实际执行时间受队列影响。向 `main` 推送维护代码、词典或构建配置也会触发检查。手动执行时默认只发布发生变化的内容，勾选强制发布会为相同主程序版本生成新的中文修订号。
+
+1. **检查来源**。核对主程序稳定版、雷达源码、社区插件提交、独立插件发行附件和中文维护来源。主包未升级时，单个插件变化也可触发构建。仅作参考的仓库不会单独触发发布。
+2. **隔离构建**。只读 Windows 任务校验 SHA-256，解压干净主包，按清单锁定的提交编译源码。中文维护插件在临时目录三方合并，保留本仓库改动。上游项目文件不会直接覆盖本地构建脚本。
+3. **汉化与验证**。应用词典、翻译记忆和显示规则。校验语言占位符、剧情攻略、雷达标签、精华状态、字体图集、插件加载及两个包的共享文件。源码冲突、缺译、资源不符或测试失败时停止发布，审查资料见对应运行的 `audit` 附件。
+4. **发布与记录**。独立任务再次读取 ZIP，生成校验清单与更新说明。检查主分支未变化、草稿的三个附件与本地摘要一致后公开发行版，随后回写上游清单、汉化报告和更新记录。检查未发现变化时跳过编译和发布。
+
+## 维护译文
+
+- 主界面和各插件的语言表覆盖放在 `localization/overlays/`，新增通用术语放在 `localization/tm/zh-CN.json`。同一英文有多个译法时优先按插件单独翻译。
+- 程序集里的显示文字使用 `localization/visible.json`、`localization/literals/` 和 `scripts/display_text.py`。`localization/reviewed-display.json` 只记录经核对无需翻译的片段。
+- 雷达对应 `localization/radar/`，仓库词缀对应 `localization/stash-mods.json`。保留原始匹配键及格式占位符。新英文无法可靠套用已有译文时，查看 `localization-report.json`、`visible-remaining.json` 或 `missing-guide.json` 补译后再构建。
+
+## 本地构建
+
+在干净的仓库根目录使用 Windows x64、PowerShell 7.5 或更高版本、Git、Python 3.12 和 .NET 10 SDK。上游巡检还需要已登录的 GitHub CLI。构建会修改临时主包并清理上游已弃用的插件，**请勿把日常使用的安装目录传给构建脚本**。
 
 ```powershell
-# 1) 巡检上游版本与提交
-pwsh -File scripts\check-upstream.ps1
-
-# 2) 本地一键编译、汉化覆盖并打包（请使用独立解压的干净整包，构建会修改该目录）
-pwsh -File scripts\build-and-package.ps1 -GameHelperDir "D:\GameHelper-1.5.26" -PackageVersion "1.5.26" -UpstreamZipPath "D:\GameHelper-1.5.26-full.zip" -RunSimplifier -CreateZip
-
-# 3) 仅检查本地化覆盖率（不写文件）
-python scripts\localize_upstream.py --upstream "D:\GameHelper-1.5.26" --repo . --version 1.5.26 --check
-
-# 4) 校验新旧版本译文和格式参数（不需要安装游戏）
-python -B -m unittest discover -s scripts
+$ErrorActionPreference = 'Stop'
+$PSNativeCommandUseErrorActionPreference = $true
+$env:PYTHONUTF8 = '1'
+python -m unittest discover -s scripts -v
+$version = (Get-Content upstream-sources.json -Raw | ConvertFrom-Json).baseDistribution.trackedVersion
+$stage = Join-Path $PWD ('work/build-' + [guid]::NewGuid().ToString('N'))
+python scripts/supply.py prepare work/cache "$stage/host"
+$cache = (Resolve-Path work/cache).Path
+$options = @{
+    GameHelperDir = "$stage/host"
+    OutputDir = "$stage/dist"
+    PackageVersion = $version
+    StandaloneArchiveDir = $cache
+    UpstreamZipPath = "$cache/GameHelper-$version-full.zip"
+    LocalizationReport = "$stage/dist/localization-report.json"
+    RunSimplifier = $true
+    CreateZip = $true
+}
+& ./scripts/build-and-package.ps1 @options
+Get-ChildItem "$stage/dist/*.zip"
 ```
 
-## 目录结构
-
-```
-plugins/                     CN 插件源码及历史兼容项目
-localization/overlays/       插件及主程序中文语言覆盖文件（zh-CN.json）
-localization/standalone/     独立版与定制版差异资源及使用说明
-localization/tm/zh-CN.json   人工术语表（英文原文 -> 中文译文；完整翻译记忆库在构建时由现有中英对照自动生成）
-scripts/check-upstream.ps1   检查上游 Release 与追踪仓库提交
-scripts/build-and-package.ps1 编译、简体化、应用本地化、打包
-scripts/localize_upstream.py 应用 overlay + 翻译记忆库自动补全 + 生成覆盖率报告
-scripts/update_changelog.py  自动生成 CHANGELOG 条目与 Release Notes
-tools/GhSimplifier/          繁转简 / 清理繁体残留 / CLR 加载验证工具
-upstream-sources.json        上游追踪清单与最近同步状态
-CHANGELOG.md                 版本更新记录
-localization-report.json     最近一次自动本地化报告
-```
-
-## 补充翻译的方法
-
-1. 插件级覆盖：直接编辑 `localization/overlays/<Plugin>/zh-CN.json`（或 `plugins/<Plugin>/Localization/zh-CN.json`），下次构建优先采用 overlay 译文；
-2. 复用译文：构建时会自动复用上游/overlay 中已有的中英对照（英文原文相同即自动套用）；也可在 `localization/tm/zh-CN.json` 术语表中补充 `"English text": "中文译文"` 覆盖或新增映射；
-3. 上游新增而尚未翻译的键会在 `CHANGELOG.md` 与 `localization-report.json` 中列出（运行时自动回退英文，不影响使用）。
+如需单独巡检，运行 `pwsh -File scripts/check-upstream.ps1`。默认将检查结果写到 `work/upstream-check.json`，不会改写已发布的版本清单。

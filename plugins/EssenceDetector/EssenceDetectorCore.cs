@@ -35,6 +35,7 @@ namespace EssenceDetector
         private const float MaxPlausibleCoordAbs = 1_000_000f;
         private static readonly Vector2 TopLeftDefaultPos = new(18f, 18f);
 
+        private EncounterTracker encounters = new();
         private readonly object preloadLock = new();
         private readonly List<string> cachedPreloadHits = new();
         private readonly List<string> cachedPreloadTypes = new();
@@ -69,7 +70,7 @@ namespace EssenceDetector
         {
             this.LoadSettings();
             this.beastSpiritDb.LoadCustomTsv(this.BeastSpiritTsvPath);
-            this.ResetAreaCache(string.Empty);
+            this.ResetAreaCache(isGameOpened ? Core.States.InGameStateObject.CurrentAreaInstance.AreaHash ?? string.Empty : string.Empty);
 
             this.areaChangedCoroutine = CoroutineHandler.Start(this.OnAreaChangedLoop(), "[EssenceDetector] AreaChanged");
             this.preloadsUpdatedCoroutine = CoroutineHandler.Start(this.OnPreloadsUpdatedLoop(), "[EssenceDetector] PreloadsUpdated");
@@ -220,8 +221,8 @@ namespace EssenceDetector
             if (ImGui.CollapsingHeader(this.PluginText.Title("section.diag", "实时内存诊断与野兽精魂表", "EDDiag")))
             {
                 var snap = Volatile.Read(ref this.latestSnapshot);
-                var modeTag = snap.IsEndgameMap ? $"异界 Lv.{snap.AreaLevel}" : $"剧情 Act {snap.AreaAct} Lv.{snap.AreaLevel}";
-                ImGui.TextWrapped($"当前区域: [{modeTag}] {snap.AreaName} ({snap.AreaId} | Hash: {snap.AreaHash})");
+                var modeTag = snap.IsEndgameMap ? $"异界 等级 {snap.AreaLevel}" : $"剧情第 {snap.AreaAct} 章 等级 {snap.AreaLevel}";
+                ImGui.TextWrapped($"当前区域: [{modeTag}] {snap.AreaName} ({snap.AreaId} | 区域哈希：{snap.AreaHash})");
                 ImGui.TextWrapped($"预加载状态: {(snap.PreloadsReady ? "已完成" : "等待中")} | 已扫描预加载文件: {snap.TotalPreloadsScanned}");
                 ImGui.TextWrapped($"休眠实体扫描数: {snap.LastSleepingEntitiesScanned} | 命中来源: {FormatSourceFlags(snap.ActiveSources)}");
                 ImGui.TextWrapped($"角色保留效率: 同伴效率 +{snap.PlayerReservation.CompanionReservationEfficiencyPercent}% | 全局精魂效率 +{snap.PlayerReservation.GlobalSpiritReservationEfficiencyPercent}% | 同伴保留增减 {snap.PlayerReservation.CompanionReservationModifierPercent:+#;-#;0}%");
@@ -270,7 +271,7 @@ namespace EssenceDetector
                             ? (e.BaseSpiritReservationPercent.HasValue ? $"基础 {e.BaseSpiritReservationPercent:0.0}%" : "未收录")
                             : $"非野兽({e.MonsterCategoryLabel})";
                         ImGuiHelper.DisplayTextAndCopyOnClick(
-                            $"[{e.Source}] {e.DisplayName} | {spiritTag} | Mods={e.TotalModCount} | {e.MetadataPath}",
+                            $"[{e.Source}] {e.DisplayName} | {spiritTag} | 词缀数：{e.TotalModCount} | {e.MetadataPath}",
                             e.MetadataPath);
                     }
 
@@ -314,14 +315,14 @@ namespace EssenceDetector
             }
 
             var snapshot = Volatile.Read(ref this.latestSnapshot);
-            if (this.Settings.HideWhenNoEssence && this.Settings.Locked && snapshot.PreloadsReady && !snapshot.HasEssence)
+            if (this.Settings.HideWhenNoEssence && this.Settings.Locked && (snapshot.PreloadsReady || !this.Settings.EnablePreloadDetection || snapshot.HasFinished) && !snapshot.HasEssence && !snapshot.HasClues)
             {
                 return;
             }
 
             this.DrawTopLeftStatusWindow(snapshot, isTownOrHideout);
 
-            if (!isTownOrHideout && snapshot.HasEssence)
+            if (!isTownOrHideout && (snapshot.HasEssence || snapshot.HasMapClues))
             {
                 if (this.Settings.DrawOnLargeMap)
                 {
@@ -398,20 +399,28 @@ namespace EssenceDetector
                     var modePrefix = snapshot.IsEndgameMap
                         ? "[异界]"
                         : snapshot.AreaAct > 0
-                            ? $"[剧情 Act{snapshot.AreaAct}]"
+                            ? $"[剧情第 {snapshot.AreaAct} 章]"
                             : "[野外]";
 
                     var displayEntities = this.SelectEntitiesToDisplay(snapshot.Entities);
-                    var monsterCount = displayEntities.Count(e => e.IsMonster && e.IsAlive);
+                    var monsterCount = displayEntities.Count(e => e.IsMonster && e.TotalModCount > 0);
+                    var located = displayEntities.Count(e => e.GridPosition != Vector2.Zero);
 
                     if (snapshot.HasEssence)
                     {
-                        var detail = monsterCount > 0
-                            ? $" | 已读取 {monsterCount} 只精华怪词缀"
-                            : displayEntities.Count > 0
-                                ? $" | 已定位 {displayEntities.Count} 处精华"
-                                : " | 全图内存确认有精华（靠近即出词缀）";
-                        ImGui.TextColored(this.Settings.FoundBannerColor, $"[有精华] {modePrefix}{detail}");
+                        var detail = located == 0 ? "坐标暂未载入" : $"已定位 {located} 个目标";
+                        if (monsterCount > 0) detail += $"，已读取 {monsterCount} 只怪物的词缀";
+                        ImGui.TextColored(this.Settings.FoundBannerColor, $"[有精华] {modePrefix} {detail}");
+                    }
+                    else if (snapshot.HasClues)
+                    {
+                        var detail = snapshot.LastKnownLocations.Count > 0 ? "已保留上次位置，等待重新确认"
+                            : snapshot.TgtTileLocations.Count > 0 ? "地图上已标出可能位置" : "只有预加载记录，尚无坐标";
+                        ImGui.TextColored(this.Settings.ScanningBannerColor, $"[精华线索] {modePrefix} {detail}");
+                    }
+                    else if (snapshot.HasFinished)
+                    {
+                        ImGui.TextColored(this.Settings.NotFoundBannerColor, $"[已清理] {modePrefix} 暂无其他精华目标");
                     }
                     else if (!snapshot.PreloadsReady && this.Settings.EnablePreloadDetection)
                     {
@@ -432,7 +441,7 @@ namespace EssenceDetector
 
                         if (snapshot.AreaLevel > 0)
                         {
-                            infoParts.Add($"Lv.{snapshot.AreaLevel}");
+                            infoParts.Add($"等级 {snapshot.AreaLevel}");
                         }
 
                         if (this.Settings.ShowAreaTimer)
@@ -451,7 +460,7 @@ namespace EssenceDetector
                     if (this.Settings.ShowEssenceTypes && snapshot.DetectedEssenceTypes.Count > 0)
                     {
                         ImGui.Separator();
-                        ImGui.TextColored(this.Settings.EssenceModColor, "本图精华:");
+                        ImGui.TextColored(this.Settings.EssenceModColor, snapshot.HasEssence ? "当前精华：" : "可能种类：");
                         ImGui.SameLine();
                         ImGui.TextWrapped(string.Join(" / ", snapshot.DetectedEssenceTypes));
                     }
@@ -462,10 +471,10 @@ namespace EssenceDetector
                         {
                             this.DrawEssenceEntityCards(displayEntities, snapshot.PlayerReservation);
                         }
-                        else if (snapshot.HasEssence)
+                        else if (snapshot.HasClues)
                         {
                             ImGui.Separator();
-                            ImGui.TextWrapped("提示: 已由全图预加载确认本图存在精华，向地图内部移动进入扫描范围后，此处将自动展开精华怪的全部词缀与野兽精魂保留。");
+                            ImGui.TextWrapped("线索仅供参考。载入晶柱或怪物后会自动更新位置和词缀。");
                         }
                     }
                 }
@@ -502,9 +511,12 @@ namespace EssenceDetector
                             ? "远距休眠"
                             : "活跃";
                 var distText = float.IsFinite(entity.DistanceToPlayerGrid)
-                    ? $"{entity.DistanceToPlayerGrid:0}g {entity.DirectionLabel}"
-                    : "待靠近";
-                var rarityTag = string.IsNullOrEmpty(entity.RarityName) ? string.Empty : $"[{entity.RarityName}] ";
+                    ? $"{entity.DistanceToPlayerGrid:0} 格 {entity.DirectionLabel}"
+                    : "暂无坐标";
+                var rarityTag = entity.RarityName switch
+                {
+                    "Unique" => "[传奇] ", "Rare" => "[稀有] ", "Magic" => "[魔法] ", "Normal" => "[普通] ", _ => string.Empty,
+                };
                 var headerColor = !entity.IsAlive
                     ? new Vector4(0.55f, 0.55f, 0.55f, 1f)
                     : entity.HighlightedMods.Count > 0
@@ -578,27 +590,14 @@ namespace EssenceDetector
                 }
                 else if (entity.Source == EssenceDetectionSource.SleepingEntity)
                 {
-                    ImGui.TextColored(new Vector4(0.68f, 0.72f, 0.78f, 1f), "  (休眠状态仅载入坐标，靠近网络泡泡后自动显示完整词缀)");
+                    ImGui.TextColored(new Vector4(0.68f, 0.72f, 0.78f, 1f), "  靠近后可读取完整词缀。");
                 }
             }
         }
 
         private List<DetectedEssenceEntity> SelectEntitiesToDisplay(List<DetectedEssenceEntity> allEntities)
         {
-            if (!this.Settings.HidePureMonolithWhenMonsterFound)
-            {
-                return allEntities;
-            }
-
-            var hasMonsterWithMods = allEntities.Any(e => e.IsMonster && e.TotalModCount > 0);
-            if (!hasMonsterWithMods)
-            {
-                return allEntities;
-            }
-
-            return allEntities
-                .Where(e => e.IsMonster || e.TotalModCount > 0)
-                .ToList();
+            return EncounterTracker.ForDisplay(allEntities, this.Settings.HidePureMonolithWhenMonsterFound);
         }
 
         private void DrawLargeMapMarkers(AreaEssenceSnapshot snapshot)
@@ -681,7 +680,7 @@ namespace EssenceDetector
                     ? $" {entity.BaseSpiritReservationPercent:0.0}%"
                     : string.Empty;
                 var starTag = entity.HighlightedMods.Count > 0 ? " ★" : string.Empty;
-                var label = $"精华:{entity.ShortName}{spiritTag}{starTag}";
+                var label = $"{entity.DisplayName}{spiritTag}{starTag}";
                 var font = ImGui.GetFont();
                 var markerFontSize = Math.Max(10f, ImGui.GetFontSize() * Math.Clamp(this.Settings.MarkerFontScale, 0.50f, 2.00f));
                 var labelPos = new Vector2(targetMapPos.X + radius + 5f, targetMapPos.Y - (markerFontSize * 0.5f));
@@ -689,18 +688,22 @@ namespace EssenceDetector
                 drawList.AddText(font, markerFontSize, labelPos, textCol, label);
             }
 
-            foreach (var tilePos in snapshot.TgtTileLocations)
+            for (var i = 0; i < snapshot.LastKnownLocations.Count + snapshot.TgtTileLocations.Count; i++)
             {
+                var remembered = i < snapshot.LastKnownLocations.Count;
+                var tilePos = remembered ? snapshot.LastKnownLocations[i] : snapshot.TgtTileLocations[i - snapshot.LastKnownLocations.Count];
                 if (tilePos == Vector2.Zero)
                 {
                     continue;
                 }
 
+                var foundHeight = EssenceMapProjection.TryGetCell((int)tilePos.X, (int)tilePos.Y,
+                    areaInstance.GridHeightData, out _, out var tileHeight);
                 if (!EssenceMapProjection.TryProjectGridToLargeMap(
                     playerGrid,
                     playerHeight,
                     tilePos,
-                    playerHeight,
+                    foundHeight ? tileHeight : playerHeight,
                     largeMapRealCenter,
                     largeMapDiag,
                     largeMap.Zoom,
@@ -719,8 +722,9 @@ namespace EssenceDetector
                 var font = ImGui.GetFont();
                 var markerFontSize = Math.Max(10f, ImGui.GetFontSize() * Math.Clamp(this.Settings.MarkerFontScale, 0.50f, 2.00f));
                 var labelPos = new Vector2(tileMapPos.X + radius + 5f, tileMapPos.Y - (markerFontSize * 0.5f));
-                drawList.AddText(font, markerFontSize, labelPos + Vector2.One, shadowCol, "精华瓦片");
-                drawList.AddText(font, markerFontSize, labelPos, textCol, "精华瓦片");
+                var label = remembered ? "精华（上次位置）" : "精华（待确认）";
+                drawList.AddText(font, markerFontSize, labelPos + Vector2.One, shadowCol, label);
+                drawList.AddText(font, markerFontSize, labelPos, textCol, label);
             }
         }
 
@@ -780,7 +784,7 @@ namespace EssenceDetector
                 var spiritTag = entity.IsBeast && entity.BaseSpiritReservationPercent.HasValue
                     ? $" [{entity.BaseSpiritReservationPercent:0.0}%精魂]"
                     : string.Empty;
-                var label = $"精华: {entity.ShortName}{spiritTag} ({entity.DistanceToPlayerGrid:0}g)";
+                var label = $"{entity.DisplayName}{spiritTag} ({entity.DistanceToPlayerGrid:0} 格)";
                 var font = ImGui.GetFont();
                 var baseFontSize = Math.Max(1f, ImGui.GetFontSize());
                 var markerScale = Math.Clamp(this.Settings.MarkerFontScale, 0.50f, 2.00f);
@@ -896,6 +900,7 @@ namespace EssenceDetector
         private void ResetAreaCache(string newAreaHash)
         {
             this.currentAreaHash = newAreaHash;
+            this.encounters = new();
             this.preloadsReady = false;
             this.totalPreloadsScanned = 0;
             this.lastSleepingScanCount = 0;
@@ -961,7 +966,7 @@ namespace EssenceDetector
                 this.cachedPreloadTypes.Clear();
                 this.cachedPreloadTypes.AddRange(detectedTypes);
                 this.totalPreloadsScanned = total;
-                this.preloadsReady = true;
+                this.preloadsReady = !this.Settings.EnablePreloadDetection || total > 0;
             }
         }
 
@@ -1023,16 +1028,17 @@ namespace EssenceDetector
             }
 
             // 2. SleepingEntities extended scan (monoliths + sleeping rare Essence monsters)
+            if (!this.Settings.EnableSleepingScan) this.cachedSleepingHits.Clear();
             if (forceSleepingScan && this.Settings.EnableSleepingScan)
             {
                 this.ScanSleepingEntitiesForEssence(areaInstance);
             }
 
             // 3. Collect known monolith anchor positions for proximity association fallback
-            var monolithAnchors = new List<Vector2>(tileLocations);
+            var monolithAnchors = new List<Vector2>();
             foreach (var rec in this.cachedSleepingHits.Values)
             {
-                if (!rec.IsMonster && rec.GridPosition != Vector2.Zero)
+                if (rec.IsAlive && !rec.IsMonster && rec.GridPosition != Vector2.Zero)
                 {
                     monolithAnchors.Add(rec.GridPosition);
                 }
@@ -1052,16 +1058,13 @@ namespace EssenceDetector
                         continue;
                     }
 
+                    this.cachedSleepingHits.TryRemove(entity.Id, out _);
                     var inspected = this.InspectAwakeEntity(entity, hasPlayerPos, playerGrid, playerRes, forceIncludeByProximity: false);
                     if (inspected != null)
                     {
                         entitiesById[inspected.EntityId] = inspected;
-                        foreach (var lbl in inspected.EssenceLabels)
-                        {
-                            detectedTypes.Add(lbl);
-                        }
 
-                        if (!inspected.IsMonster && inspected.GridPosition != Vector2.Zero)
+                        if (inspected.IsAlive && !inspected.IsMonster && inspected.GridPosition != Vector2.Zero)
                         {
                             monolithAnchors.Add(inspected.GridPosition);
                         }
@@ -1121,10 +1124,6 @@ namespace EssenceDetector
                         if (linked != null)
                         {
                             entitiesById[linked.EntityId] = linked;
-                            foreach (var lbl in linked.EssenceLabels)
-                            {
-                                detectedTypes.Add(lbl);
-                            }
                         }
                     }
                     catch
@@ -1145,37 +1144,33 @@ namespace EssenceDetector
                 var rec = kv.Value;
                 var built = this.BuildDetectedFromSleeping(rec, hasPlayerPos, playerGrid, playerRes);
                 entitiesById[built.EntityId] = built;
-                foreach (var lbl in built.EssenceLabels)
-                {
-                    detectedTypes.Add(lbl);
-                }
             }
 
-            // Combine with preloads
+            // The area may have changed during the sleeping scan.
+            if (!string.Equals(areaInstance.AreaHash, this.currentAreaHash, StringComparison.Ordinal)) return;
+            var active = this.encounters.Update(entitiesById.Values, tileLocations, playerGrid, this.Settings.MonolithMonsterLinkRadius);
+            foreach (var entity in active) detectedTypes.UnionWith(entity.EssenceLabels);
             List<string> preloadPathsCopy;
             bool isPreloadsReady;
             int totalPreloads;
+            bool unlocated;
             lock (this.preloadLock)
             {
-                preloadPathsCopy = new List<string>(this.cachedPreloadHits);
-                foreach (var t in this.cachedPreloadTypes)
-                {
-                    detectedTypes.Add(t);
-                }
-
+                preloadPathsCopy = this.Settings.EnablePreloadDetection ? new(this.cachedPreloadHits) : new();
+                unlocated = !this.encounters.HasFinished && active.Count == 0 && preloadPathsCopy.Count > 0 &&
+                    tileLocations.Count == 0 && this.encounters.LastKnownLocations.Count == 0;
+                if (unlocated && this.Settings.ShowEssenceTypes) detectedTypes.UnionWith(this.cachedPreloadTypes);
                 isPreloadsReady = this.preloadsReady;
                 totalPreloads = this.totalPreloadsScanned;
             }
 
             var sources = EssenceDetectionSource.None;
-            if (preloadPathsCopy.Count > 0) sources |= EssenceDetectionSource.Preload;
-            if (matchedTiles.Count > 0) sources |= EssenceDetectionSource.TgtTile;
-            if (entitiesById.Values.Any(e => e.Source == EssenceDetectionSource.SleepingEntity)) sources |= EssenceDetectionSource.SleepingEntity;
-            if (entitiesById.Values.Any(e => e.Source == EssenceDetectionSource.AwakeEntity)) sources |= EssenceDetectionSource.AwakeEntity;
-
-            var sortedEntities = entitiesById.Values
-                .OrderByDescending(e => e.IsAlive)
-                .ThenByDescending(e => e.IsMonster)
+            if (unlocated) sources |= EssenceDetectionSource.Preload;
+            if (tileLocations.Count > 0) sources |= EssenceDetectionSource.TgtTile;
+            if (this.encounters.LastKnownLocations.Count > 0) sources |= EssenceDetectionSource.LastKnown;
+            foreach (var e in active) sources |= e.Source;
+            var sortedEntities = active
+                .OrderByDescending(e => e.IsMonster)
                 .ThenByDescending(e => e.HighlightedMods.Count > 0)
                 .ThenByDescending(e => e.IsBeast)
                 .ThenByDescending(e => e.TotalModCount)
@@ -1196,10 +1191,13 @@ namespace EssenceDetector
                 LastSleepingEntitiesScanned = this.lastSleepingScanCount,
                 PlayerReservation = playerRes,
                 ActiveSources = sources,
+                HasUnlocatedClue = unlocated,
+                HasFinished = this.encounters.HasFinished,
                 DetectedEssenceTypes = detectedTypes.ToList(),
                 MatchedPreloadPaths = preloadPathsCopy,
                 MatchedTgtTiles = matchedTiles,
                 TgtTileLocations = tileLocations,
+                LastKnownLocations = this.encounters.LastKnownLocations,
                 Entities = sortedEntities,
             };
 
@@ -1227,6 +1225,7 @@ namespace EssenceDetector
             var includes = this.Settings.CustomIncludeKeywords.ToArray();
             var excludes = this.Settings.CustomExcludeKeywords.ToArray();
             var scanMonsters = this.Settings.ScanSleepingMonstersForEssenceMods;
+            var heights = areaInstance.GridHeightData;
 
             try
             {
@@ -1239,6 +1238,7 @@ namespace EssenceDetector
                         try
                         {
                             var path = entity.Path ?? string.Empty;
+                            if (EssenceMatcher.IsDecoration(path)) return;
                             var isPathMatch = EssenceMatcher.IsEssenceEntityPath(path, includes, excludes);
                             var isMonsterPath = path.StartsWith("Metadata/Monsters/", StringComparison.OrdinalIgnoreCase);
 
@@ -1288,25 +1288,15 @@ namespace EssenceDetector
                                 return;
                             }
 
-                            var grid = Vector2.Zero;
+                            // A sleeping Life component can be uninitialised. Use awake death
+                            // evidence and targetability, never a zeroed sleeping health bar.
+                            var alive = isMonsterPath || !entity.TryGetComponent<Targetable>(out var target, false) || target.IsTargetable;
+                            EssencePlacement.TryGet(entity, heights, out var grid, out var terrainH);
                             var world = Vector3.Zero;
-                            var terrainH = 0f;
                             if (entity.TryGetComponent<Render>(out var r, false))
                             {
-                                if (IsPlausibleGridPos(r.GridPosition.X, r.GridPosition.Y))
-                                {
-                                    grid = new Vector2(r.GridPosition.X, r.GridPosition.Y);
-                                }
-
-                                if (IsPlausibleWorldPos(r.WorldPosition.X, r.WorldPosition.Y, r.WorldPosition.Z))
-                                {
-                                    world = new Vector3(r.WorldPosition.X, r.WorldPosition.Y, r.WorldPosition.Z);
-                                }
-
-                                if (float.IsFinite(r.TerrainHeight))
-                                {
-                                    terrainH = r.TerrainHeight;
-                                }
+                                var wp = r.WorldPosition;
+                                if (IsPlausibleWorldPos(wp.X, wp.Y, wp.Z)) world = new Vector3(wp.X, wp.Y, wp.Z);
                             }
 
                             var rec = new SleepingEssenceRecord(
@@ -1321,6 +1311,7 @@ namespace EssenceDetector
                                 world,
                                 terrainH,
                                 rawMods,
+                                alive,
                                 AssociatedByProximity: !confirmedEssence);
 
                             if (confirmedEssence)
@@ -1347,7 +1338,7 @@ namespace EssenceDetector
             if (this.Settings.AssociateNearbyRareMonstersWithMonolith && !sleepingRareMonsters.IsEmpty)
             {
                 var anchors = freshSleeping.Values
-                    .Where(v => !v.IsMonster && v.GridPosition != Vector2.Zero)
+                    .Where(v => v.IsAlive && !v.IsMonster && v.GridPosition != Vector2.Zero)
                     .Select(v => v.GridPosition)
                     .ToList();
                 if (anchors.Count > 0)
@@ -1387,6 +1378,7 @@ namespace EssenceDetector
             bool forceIncludeByProximity)
         {
             var path = entity.Path ?? string.Empty;
+            if (EssenceMatcher.IsDecoration(path)) return null;
             var reasons = new List<string>(4);
             var essenceLabels = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
 
@@ -1478,33 +1470,26 @@ namespace EssenceDetector
                 return null;
             }
 
-            var gridPos = Vector2.Zero;
+            var heights = Core.States.InGameStateObject.CurrentAreaInstance.GridHeightData;
+            EssencePlacement.TryGet(entity, heights, out var gridPos, out var terrainH);
             var worldPos = Vector3.Zero;
-            var terrainH = 0f;
             if (entity.TryGetComponent<Render>(out var render, false))
             {
-                if (IsPlausibleGridPos(render.GridPosition.X, render.GridPosition.Y))
-                {
-                    gridPos = new Vector2(render.GridPosition.X, render.GridPosition.Y);
-                }
-
-                if (IsPlausibleWorldPos(render.WorldPosition.X, render.WorldPosition.Y, render.WorldPosition.Z))
-                {
-                    worldPos = new Vector3(render.WorldPosition.X, render.WorldPosition.Y, render.WorldPosition.Z);
-                }
-
-                if (float.IsFinite(render.TerrainHeight))
-                {
-                    terrainH = render.TerrainHeight;
-                }
+                var wp = render.WorldPosition;
+                if (IsPlausibleWorldPos(wp.X, wp.Y, wp.Z)) worldPos = new Vector3(wp.X, wp.Y, wp.Z);
             }
-
-            var isMonster = entity.EntityType == EntityTypes.Monster ||
-                            path.StartsWith("Metadata/Monsters/", StringComparison.OrdinalIgnoreCase);
+            var isMonster = entity.EntityType == EntityTypes.Monster || path.StartsWith("Metadata/Monsters/", StringComparison.OrdinalIgnoreCase);
             var isAlive = entity.EntityState != EntityStates.Useless;
+            var interactable = false;
             if (isMonster && entity.TryGetComponent<Life>(out var life, false))
             {
                 isAlive = isAlive && life.IsAlive;
+            }
+            else if (!isMonster && matchedPath && entity.TryGetComponent<Targetable>(out var target, false))
+            {
+                // Refresh the public component just as Radar does for dormant monoliths.
+                target.Address = target.Address;
+                isAlive = interactable = target.IsTargetable;
             }
 
             return this.BuildDetectedEntity(
@@ -1517,6 +1502,7 @@ namespace EssenceDetector
                 entity.MonsterCategory,
                 isFrozenInMonolith,
                 isAlive,
+                interactable,
                 forceIncludeByProximity,
                 gridPos,
                 worldPos,
@@ -1560,7 +1546,8 @@ namespace EssenceDetector
                 rec.IsMonster,
                 rec.MonsterCategory,
                 rec.IsFrozenInMonolith,
-                isAlive: true,
+                rec.IsAlive,
+                false,
                 rec.AssociatedByProximity,
                 rec.GridPosition,
                 rec.WorldPosition,
@@ -1583,6 +1570,7 @@ namespace EssenceDetector
             MonsterCategory category,
             bool isFrozenInMonolith,
             bool isAlive,
+            bool interactable,
             bool associatedByProximity,
             Vector2 gridPos,
             Vector3 worldPos,
@@ -1598,7 +1586,7 @@ namespace EssenceDetector
             var isBeast = isMonster && category.HasFlag(MonsterCategory.Beast);
             var catLabel = FormatMonsterCategory(category);
 
-            var displayName = shortName;
+            var displayName = isMonster ? (isBeast ? "精华野兽" : "精华怪物") : "精华晶柱";
             var isSpiritKnown = false;
             double? baseSpirit = null;
             double? effectiveSpirit = null;
@@ -1612,7 +1600,7 @@ namespace EssenceDetector
                     playerRes.CompanionReservationModifierPercent);
                 if (lookup.IsKnown)
                 {
-                    displayName = lookup.DisplayName;
+                    displayName = lookup.DisplayName.Split(" (", StringSplitOptions.None)[0];
                     isSpiritKnown = true;
                     baseSpirit = lookup.BaseSpiritPercent;
                     effectiveSpirit = lookup.EffectiveSpiritPercent;
@@ -1670,6 +1658,7 @@ namespace EssenceDetector
                 MonsterCategoryLabel = catLabel,
                 IsFrozenInMonolith = isFrozenInMonolith,
                 IsAlive = isAlive,
+                IsInteractable = interactable,
                 AssociatedByMonolithProximity = associatedByProximity,
                 IsSpiritKnown = isSpiritKnown,
                 BaseSpiritReservationPercent = baseSpirit,
@@ -1943,6 +1932,7 @@ namespace EssenceDetector
             if (sources.HasFlag(EssenceDetectionSource.TgtTile)) parts.Add("瓦片");
             if (sources.HasFlag(EssenceDetectionSource.SleepingEntity)) parts.Add("远距休眠");
             if (sources.HasFlag(EssenceDetectionSource.AwakeEntity)) parts.Add("活跃实体");
+            if (sources.HasFlag(EssenceDetectionSource.LastKnown)) parts.Add("上次位置");
             return string.Join("+", parts);
         }
 
@@ -1972,6 +1962,7 @@ namespace EssenceDetector
             Vector3 WorldPosition,
             float TerrainHeight,
             List<(string name, (float value0, float value1) values)> RawMods,
+            bool IsAlive,
             bool AssociatedByProximity);
     }
 }

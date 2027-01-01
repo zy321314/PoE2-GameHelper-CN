@@ -650,11 +650,10 @@ public static class ModDatabase
 		try
 		{
 			string path = Path.GetDirectoryName(typeof(ModDatabase).Assembly.Location) ?? "";
-			string[] array = new string[5]
+			string[] array = new string[4]
 			{
 				Path.Combine(path, "Data", "jewel_mod_ranges.json"),
 				Path.Combine(path, "jewel_mod_ranges.json"),
-				null,
 				null,
 				null
 			};
@@ -666,7 +665,6 @@ public static class ModDatabase
 			buffer[4] = "jewel_mod_ranges.json";
 			array[2] = Path.Combine(buffer);
 			array[3] = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "Plugins", "StashUtility", "jewel_mod_ranges.json");
-			array[4] = "c:\\Users\\Zhu Xian\\source\\repos\\GameHelper2\\Plugins\\StashUtility\\Data\\jewel_mod_ranges.json";
 			string[] array2 = array;
 			foreach (string path2 in array2)
 			{

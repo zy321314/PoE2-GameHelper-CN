@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""Build and localize the 16 curated third-party GH2 3.0.14 community plugins from pinned commits."""
+"""Build selected sources from the unified lockfile, without executing external project targets."""
 from __future__ import annotations
 
 import argparse
@@ -12,143 +12,13 @@ import shutil
 import subprocess
 import sys
 
+from display_text import localize_targets, patch_new_plugins
+
 REFS = [
     'GameHelper', 'GameOffsets', 'ImGui.NET', 'ClickableTransparentOverlay',
     'Newtonsoft.Json', 'Coroutine', 'ProcessMemoryUtilities', 'SkiaSharp',
     'Vortice.Mathematics', 'Vortice.Direct3D11', 'SharpGen.Runtime',
 ]
-
-# Pinned upstream sources: every commit SHA is verified before compilation.
-PLUGINS = {
-    'AtlasRecruits': {
-        'repo': 'aPafPaf/AtlasRecruits',
-        'commit': '51de8d9e5ed2d9d9575197d4be3c72a022bfc859',
-        'version': '0.1.1',
-        'title': '星图招募列表',
-        'implicit': 'enable',
-        'subpath': '',
-    },
-    'AtlasWorldMap': {
-        'repo': 'GodMaehwa/AtlasWorldMap',
-        'commit': '2e0684829e9bef3e3cc8b3c36d57e006a0b6aeae',
-        'version': '1.0.2',
-        'title': '异界星图总览',
-        'implicit': 'enable',
-        'subpath': '',
-    },
-    'ExchangeHelper': {
-        'repo': 'APXEOLOG/GameHelper2-ExchangeHelper',
-        'commit': '1462988e97ae146579b658c5901630b6ee490008',
-        'version': '1.4.0',
-        'title': '通货汇兑助手',
-        'implicit': 'enable',
-        'subpath': '',
-    },
-    'ItemHighlight': {
-        'repo': 'APXEOLOG/GameHelper2-ItemHighlight',
-        'commit': 'f7a1fd86c391a76f7e61ac615057febb53f08783',
-        'version': '0.7.0',
-        'title': '物品规则高亮',
-        'implicit': 'enable',
-        'subpath': '',
-    },
-    'LootValuePlus': {
-        'repo': 'Glouthe/LootValuePlus',
-        'commit': '28b7169675800879d9d6fee851d2ceb421a9f16d',
-        'version': '1.0.8',
-        'title': '奖励及仓库估价增强',
-        'implicit': 'disable',
-        'subpath': '',
-    },
-    'OutpostHelper': {
-        'repo': 'TheLastRonin-TLR/OutpostHelper',
-        'commit': '585ab260e318a4566dbdf82ec1f07965e86ec41e',
-        'version': '1.0.0',
-        'title': '招募前哨筛选',
-        'implicit': 'enable',
-        'subpath': '',
-    },
-    'RecruitTracker': {
-        'repo': 'APXEOLOG/GameHelper2-RecruitTracker',
-        'commit': '12c5844d335b64bb38beff40c21ab99d28558770',
-        'version': '1.0.2',
-        'title': '招募前哨记录',
-        'implicit': 'enable',
-        'subpath': '',
-    },
-    'RemnantRunes': {
-        'repo': 'Glouthe/RemnantRunes',
-        'commit': 'c7c083dd2b54027eb80ac8f08f446f9405024da0',
-        'version': '1.2.0',
-        'title': '探险符文推荐',
-        'implicit': 'enable',
-        'subpath': '',
-    },
-    'SquireInfo': {
-        'repo': 'APXEOLOG/GameHelper2-SquireInfo',
-        'commit': 'd68b1a5f42612965420d6c9a93046354bac98033',
-        'version': '1.0.0',
-        'title': '侍从状态',
-        'implicit': 'enable',
-        'subpath': '',
-    },
-    'WellWise': {
-        'repo': 'headman0/WellWise-GH',
-        'commit': '2801a413097cb879c4fc1d48ba489d84fd96ea76',
-        'version': '1.0.0',
-        'title': '灵魂之井助手',
-        'implicit': 'enable',
-        'subpath': '',
-    },
-    'XPBar': {
-        'repo': 'headman0/XPBar',
-        'commit': '5d4c20f3a34579519c84bbe80e7cf9cbcaeeca9f',
-        'version': '1.0.0',
-        'title': '经验进度条',
-        'implicit': 'disable',
-        'subpath': '',
-    },
-    'AffinityFlow': {
-        'repo': 'Glouthe/AffinityFlow',
-        'commit': '9fadaafa12f3a5e2a32226cd4089b441eec47239',
-        'version': '1.0.0',
-        'title': '仓库亲和自动入库',
-        'implicit': 'enable',
-        'subpath': '',
-    },
-    'Inspector': {
-        'repo': 'APXEOLOG/GameHelper2-Inspector',
-        'commit': '7f31c8b3105e04589a8ff173370c2db19c27c713',
-        'version': '1.0.2',
-        'title': '只读数据检查器',
-        'implicit': 'enable',
-        'subpath': '',
-    },
-    'MapKillCounter': {
-        'repo': 'MordWraith/MapKillCounter',
-        'commit': '955e8c05a5518c4ba6f21606ad182bbca44208b6',
-        'version': '1.0.0',
-        'title': '地图击杀计数',
-        'implicit': 'enable',
-        'subpath': '',
-    },
-    'AutoPotion': {
-        'repo': 'zeaxth1bee/GameHelper2-AutoPotion',
-        'commit': 'd07015538d7c9a861913802f1c40b5cef86ceed9',
-        'version': '1.0.0',
-        'title': '自动药剂',
-        'implicit': 'enable',
-        'subpath': '',
-    },
-    'AreaTracker': {
-        'repo': 'Breakinsoul/GameHelper2-current',
-        'commit': 'bd0b00e605882556ffe62d39e2a25f1ecdba3088',
-        'version': '1.0.0',
-        'title': '区域访问记录',
-        'implicit': 'enable',
-        'subpath': 'Plugins/AreaTracker',
-    },
-}
 
 EXTRA_TRAD = set('裡裏祕砲佈臺檯颱噁妳牠摺彙迴閒鉅啓爲眞衆羣於餘佔併採託祇溼汙錶捲昇讚藉穀慾誌製鬆齣闆夥樑籤盪矇濛薑癥徵喫牀鑑係繫衝範準麵髮發乾後隻鐘鍾曆歷劃雲鬥鍊願恆況淨涼減決')
 FMT_RE = re.compile(r'(?<!\{)\{\d+[^{}]*\}')
@@ -168,18 +38,26 @@ def git_rev(repo_dir: Path) -> str:
     return subprocess.check_output(['git', '-C', str(repo_dir), 'rev-parse', 'HEAD'], text=True).strip()
 
 
+def clean(path):
+    return not subprocess.check_output(['git', '-C', str(path), 'status', '--porcelain', '--untracked-files=all']).strip()
+
+
 def resolve_repo(meta: dict, cache_dirs: list[Path], work_src: Path) -> Path:
     folder = meta['repo'].replace('/', '--')
     expected = meta['commit']
+    if not re.fullmatch(r'[a-f0-9]{40}', expected) or not re.fullmatch(r'[\w.-]+/[\w.-]+', meta['repo']):
+        raise ValueError('Expected a locked GitHub repository and a full SHA')
     for cdir in cache_dirs:
         cand = cdir / folder
+        if meta['repo'] == 'MordWraith/Gamehelper' and (cdir / 'Host').is_dir():
+            cand = cdir / 'Host'
         if cand.is_dir() and (cand / '.git').exists():
             rev = git_rev(cand)
-            if rev.startswith(expected[:10]):
+            if rev == expected and clean(cand):
                 return cand
-    dst = work_src / folder
+    dst = work_src / (folder + '-' + expected)
     if dst.is_dir() and (dst / '.git').exists():
-        if git_rev(dst).startswith(expected[:10]):
+        if git_rev(dst) == expected and clean(dst):
             return dst
         shutil.rmtree(dst)
     dst.parent.mkdir(parents=True, exist_ok=True)
@@ -195,7 +73,7 @@ def resolve_repo(meta: dict, cache_dirs: list[Path], work_src: Path) -> Path:
     else:
         subprocess.run(['git', '-C', str(dst), 'checkout', '-q', 'FETCH_HEAD'], check=True)
     rev = git_rev(dst)
-    if not rev.startswith(expected[:10]):
+    if rev != expected:
         raise RuntimeError(f"{meta['repo']} commit mismatch: got {rev}, expected {expected}")
     return dst
 
@@ -306,24 +184,36 @@ def main():
         shutil.copy2(src_dll, ref_dir / src_dll.name)
     ref_xml = '\n'.join(f'    <Reference Include="{n}" HintPath="../ref/{n}.dll" Private="false" />' for n in REFS)
 
-    selected = args.plugins or list(PLUGINS.keys())
+    config = load_json(repo_root / 'upstream-sources.json')
+    plugins = config['communityPlugins'].copy()
+    base = config['baseDistribution']
+    plugins['Radar'] = dict(repo=base['repo'], commit=base['trackedCommit'], title='雷达',
+                            subpath='Plugins/Radar', version=base['trackedVersion'], implicit='disable')
+    selected = args.plugins or list(plugins)
     cache_dirs = [p.resolve() for p in args.src_cache if p.is_dir()]
     overlays_root = repo_root / 'localization' / 'overlays'
     literals_root = repo_root / 'localization' / 'literals'
 
     built_manifest = {}
     for name in selected:
-        meta = PLUGINS[name]
+        meta = plugins[name]
         repo_dir = resolve_repo(meta, cache_dirs, work_src)
         plugin_root = repo_dir / meta['subpath'] if meta['subpath'] else repo_dir
         cs_root = find_cs_root(plugin_root)
 
         pr = work_build / name
         pr.mkdir()
-        code = {f.name: f.read_text('utf-8-sig') for f in sorted(cs_root.glob('*.cs'))}
+        files = sorted(cs_root.rglob('*.cs') if name == 'Wisps' else cs_root.glob('*.cs'))
+        if any(f.is_symlink() or not f.resolve().is_relative_to(repo_dir.resolve()) for f in files):
+            raise ValueError(f'{name}: source path escapes repo')
+        code = {f.name: f.read_text('utf-8-sig') for f in files}
+        if len(code) != len(files):
+            raise ValueError(f'{name}: duplicate source filenames')
         assert code, f'No .cs files in {cs_root}'
 
         apply_custom_patches(name, code)
+        managed = args.output_dir.resolve() / 'managed'
+        patch_new_plugins(name, code, managed if managed.exists() else repo_root / 'plugins')
 
         lit_path = literals_root / name / 'literal.json'
         lit = load_json(lit_path) if lit_path.is_file() else {}
@@ -334,6 +224,8 @@ def main():
             repl = '"' + zh + '"'
             matched = False
             for k, v in list(code.items()):
+                if k == 'CnDisplay.g.cs' or (name == 'LootLedger' and k == 'Model.cs'):
+                    continue
                 if pat in v:
                     code[k] = v.replace(pat, repl)
                     matched = True
@@ -374,11 +266,16 @@ def main():
             zh_keys = len(zh_data)
             if en_path.is_file():
                 en_data = load_json(en_path)
-                assert set(zh_data) == set(en_data), f'Key mismatch in {name}: {set(zh_data) ^ set(en_data)}'
+                # New keys may be filled from translation memory by localize_upstream.py.
                 for k, ev in en_data.items():
+                    if k not in zh_data:
+                        continue
                     assert sorted(FMT_RE.findall(ev)) == sorted(FMT_RE.findall(zh_data[k])), f'Placeholder mismatch in {name}:{k}'
 
         ver = meta['version']
+        if not re.fullmatch(r'\d+\.\d+\.\d+(?:\.\d+)?', ver):
+            raise ValueError(f'Invalid assembly version: {ver}')
+        assembly_version = ver + '.0' if ver.count('.') == 2 else ver
         proj_xml = f'''<Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
     <TargetFramework>net10.0-windows</TargetFramework>
@@ -386,7 +283,7 @@ def main():
     <ImplicitUsings>{meta['implicit']}</ImplicitUsings>
     <Nullable>enable</Nullable>
     <Version>{ver}</Version>
-    <AssemblyVersion>{ver}.0</AssemblyVersion>
+    <AssemblyVersion>{assembly_version}</AssemblyVersion>
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     <Optimize>true</Optimize>
     <DebugType>none</DebugType>
@@ -406,7 +303,7 @@ def main():
 
         res = subprocess.run(
             ['dotnet', 'build', str(csproj), '-c', 'Release', '--nologo', f'-p:RestoreConfigFile={nuget_cfg}'],
-            capture_output=True, text=True
+            capture_output=True, text=True, encoding='utf-8', errors='replace'
         )
         if res.returncode != 0:
             print(f'[FAIL] {name}')
@@ -431,6 +328,33 @@ def main():
                 shutil.copy2(zh_path, dst_loc / 'zh-CN.json')
 
         extra_files = []
+        if name == 'Radar':
+            for asset in ('important_tgt_files.txt', 'stairs_tgt_files.txt', 'boss_arena_tgt_files.txt', 'icons.png'):
+                # Image, coordinates and translations must follow the same revision as Radar.cs.
+                shutil.copy2(plugin_root / asset, dst / asset)
+                extra_files.append(asset)
+            print(f'Radar: {localize_targets(dst)} target labels localized')
+        if name == 'CampaignHelper':
+            (dst / 'Data').mkdir()
+            for asset in ('guide.json', 'areas.json', 'EXILE-UI-LICENSE.md', 'PROVENANCE.md'):
+                shutil.copy2(plugin_root / 'Data' / asset, dst / 'Data' / asset)
+                extra_files.append('Data/' + asset)
+            audit = repo_root / 'tools/GuideAudit'
+            subprocess.run(['dotnet', 'build', str(audit), '-c', 'Release', '--nologo',
+                            f'-p:GameHelperDir={gh_dir}', f'-p:GuideDir={cs_root}', f'-p:RestoreConfigFile={nuget_cfg}'], check=True)
+            subprocess.run(['dotnet', str(audit / 'bin/Release/net10.0-windows/GuideAudit.dll'),
+                            str(dst / 'Data'), str(literals_root / name / 'display.json'),
+                            str(work_dir / 'missing-guide.json')], check=True)
+        if name == 'LootLedger':
+            shutil.copy2(plugin_root / 'default-art.json', dst / 'default-art.json')
+            extra_files.append('default-art.json')
+        if (repo_dir / 'LICENSE').is_file():
+            shutil.copy2(repo_dir / 'LICENSE', dst / 'LICENSE.md')
+            extra_files.append('LICENSE.md')
+        if name == 'Wisps':
+            shutil.copy2(plugin_root / 'Localization/ru-RU.json', dst / 'Localization/ru-RU.json')
+        if name == 'LootValuePlus' and not (dst / 'Localization/en-US.json').is_file():
+            raise ValueError('Missing LootValuePlus localization')
         if name == 'WellWise':
             src_tiers = plugin_root / 'data' / 'well_of_souls_tiers.json'
             assert src_tiers.is_file(), 'Missing WellWise data/well_of_souls_tiers.json'
@@ -450,6 +374,7 @@ def main():
         }
         print(f"[EXTRA OK] {name:<16} v{ver:<5} ({meta['title']}) | dll={dll.stat().st_size:>7} B | lit={len(lit):<3} | json={zh_keys:<3}")
 
+    (work_dir / 'built.json').write_text(json.dumps(built_manifest, ensure_ascii=False, indent=2), 'utf8')
     print(f'Built {len(built_manifest)} extra community plugins -> {out_plugins}')
     return 0
 

@@ -1,15 +1,14 @@
-name: Upstream Sync & CN Release
+name: 中文版上游同步与发布
 
 on:
   schedule:
-    # Near real-time check: every 30 minutes UTC for new upstream releases & commits
-    - cron: '*/30 * * * *'
+    - cron: '13,43 * * * *'
   push:
-    # Validate the pipeline as soon as the localization/plugin automation itself changes.
-    # Bot sync commits only touch upstream-sources.json / CHANGELOG.md / localization-report.json,
-    # which are intentionally NOT in this list to avoid commit loops.
+    branches: [main]
     paths:
       - '.github/workflows/upstream-sync-cn.yml'
+      - '.gitattributes'
+      - 'upstream-sources.json'
       - 'scripts/**'
       - 'localization/**'
       - 'plugins/**'
@@ -17,213 +16,146 @@ on:
   workflow_dispatch:
     inputs:
       force_release:
-        description: 'Force rebuild, re-localize and publish CN release even if version matches'
+        description: 即使上游版本相同也构建并发布新修订版
         type: boolean
         default: false
 
 permissions:
-  contents: write
-  issues: write
-
+  contents: read
 concurrency:
   group: upstream-sync-cn
   cancel-in-progress: false
 
+env:
+  PYTHONUTF8: '1'
+  DOTNET_CLI_TELEMETRY_OPTOUT: '1'
+
 jobs:
-  sync-and-build:
-    runs-on: windows-latest
-    env:
-      PYTHONUTF8: '1'
+  check:
+    name: 检查主包和各插件的独立更新
+    if: github.ref == 'refs/heads/main' && (github.event_name != 'push' || github.actor != 'github-actions[bot]')
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    outputs:
+      build: ${{ steps.resolve.outputs.build }}
+      tag: ${{ steps.resolve.outputs.tag }}
+      version: ${{ steps.resolve.outputs.version }}
+      plan: ${{ steps.plan.outputs.artifact-id }}
     steps:
-      - name: Checkout CN repository
-        uses: actions/checkout@v4
-
-      - name: Setup .NET 10 SDK
-        uses: actions/setup-dotnet@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          dotnet-version: '10.0.x'
-
-      - name: Setup Python 3.12
-        uses: actions/setup-python@v5
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: '3.12'
-
-      - name: Check upstream releases and commits
-        id: check
-        shell: pwsh
+      - id: resolve
+        env:
+          GH_TOKEN: ${{ github.token }}
+          FORCE: ${{ inputs.force_release || false }}
         run: |
-          $raw = & .\scripts\check-upstream.ps1 -AsJson
-          $raw | Out-File upstream-check.json -Encoding utf8
-          $info = $raw | ConvertFrom-Json
-          "tracked_version=$($info.TrackedVersion)" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
-          "latest_version=$($info.LatestDistVersion)" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
-          $bundle = (Get-Content upstream-sources.json -Raw | ConvertFrom-Json).standaloneBundle
-          $tag = "v$($info.LatestDistVersion)-cn"
-          if ($bundle.distribution -eq $info.LatestDistVersion) { $tag = $bundle.tag }
-          if ($tag -notmatch '^v[0-9]+[.][0-9]+[.][0-9]+-cn([.][0-9]+)?$') { throw 'Invalid release tag' }
-          "release_tag=$tag" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
-          "dist_url=$($info.LatestDistUrl)" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
-          "dist_update=$($info.DistUpdateNeeded)" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
-          $upstreamUpdates = @($info.Upstreams | Where-Object { $_.Status -eq 'UPDATE_AVAILABLE' })
-          "upstream_commit_updates=$($upstreamUpdates.Count)" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
-          & .\scripts\check-upstream.ps1
-
-      - name: Download & extract latest MordWraith/Gamehelper release
-        if: steps.check.outputs.dist_update == 'True' || inputs.force_release == true || github.event_name == 'push'
-        shell: pwsh
-        run: |
-          $ver = '${{ steps.check.outputs.latest_version }}'
-          $url = '${{ steps.check.outputs.dist_url }}'
-          Write-Host "Downloading $url ..."
-          New-Item -ItemType Directory -Path work\upstream -Force | Out-Null
-          Invoke-WebRequest -Uri $url -OutFile work\upstream.zip -UseBasicParsing
-          Expand-Archive -Path work\upstream.zip -DestinationPath work\upstream -Force
-          if (-not (Test-Path 'work\upstream\GameHelper.dll')) {
-            $nested = Get-ChildItem work\upstream -Recurse -Filter 'GameHelper.dll' | Select-Object -First 1
-            if ($nested) {
-              $rootDir = $nested.Directory.FullName
-              Move-Item "$rootDir\*" work\upstream -Force
-            }
-          }
-          if (-not (Test-Path 'work\upstream\GameHelper.dll')) {
-            throw 'GameHelper.dll not found in extracted upstream archive'
-          }
-
-      - name: Build CN plugins, auto-localize, apply GhSimplifier, and package ZIPs
-        if: steps.check.outputs.dist_update == 'True' || inputs.force_release == true || github.event_name == 'push'
-        shell: pwsh
-        run: |
-          $ver = '${{ steps.check.outputs.latest_version }}'
-          $info = Get-Content upstream-check.json -Raw | ConvertFrom-Json
-          $rmPaths = @()
-          if ($info.RemovePaths) { $rmPaths = @($info.RemovePaths) }
-          $distDir = Join-Path (Resolve-Path '.').Path 'dist'
-          & .\scripts\build-and-package.ps1 `
-            -GameHelperDir (Resolve-Path 'work\upstream').Path `
-            -OutputDir $distDir `
-            -PackageVersion $ver `
-            -RemovePaths $rmPaths `
-            -UpstreamZipPath (Resolve-Path 'work\upstream.zip').Path `
-            -RunSimplifier `
-            -CreateZip `
-            -LocalizationReport (Join-Path (Resolve-Path '.').Path 'localization-report.json')
-
-      - name: Verify all plugin DLLs load cleanly on .NET 10 CLR
-        if: steps.check.outputs.dist_update == 'True' || inputs.force_release == true || github.event_name == 'push'
-        shell: pwsh
-        run: |
-          $gsDll = Get-ChildItem 'tools\GhSimplifier\bin\Release' -Recurse -Filter 'GhSimplifier.dll' | Select-Object -First 1
-          if (-not $gsDll) { throw 'GhSimplifier.dll not found' }
-          & dotnet $gsDll.FullName verify-load (Resolve-Path 'work\upstream').Path
-          if ($LASTEXITCODE -ne 0) { throw "CLR load verification failed (exit $LASTEXITCODE)" }
-
-      - name: Update upstream-sources.json, CHANGELOG.md and push update record
-        if: steps.check.outputs.dist_update == 'True' || inputs.force_release == true || github.event_name == 'push'
-        shell: pwsh
-        run: |
-          $info = Get-Content upstream-check.json -Raw | ConvertFrom-Json
-          $ver = $info.LatestDistVersion
-          $tag = '${{ steps.check.outputs.release_tag }}'
-          $report = Get-Content localization-report.json -Raw | ConvertFrom-Json
-          $cov = $report.summary.coveragePercent
-          $translated = $report.summary.translatedKeys
-          $enKeys = $report.summary.enKeys
-          $tmFilled = $report.summary.tmFilledKeys
-          $untranslated = $report.summary.untranslatedKeys + $report.summary.rootUntranslatedCount
-
-          # 1) Update upstream-sources.json tracking metadata
-          $src = Get-Content upstream-sources.json -Raw | ConvertFrom-Json
-          $src.lastCheckedUtc = $info.CheckedUtc
-          $src.baseDistribution.trackedVersion = $info.LatestDistVersion
-          $src.baseDistribution | Add-Member -NotePropertyName 'lastCnReleaseTag' -NotePropertyValue $tag -Force
-          $src.baseDistribution | Add-Member -NotePropertyName 'lastSyncUtc' -NotePropertyValue $info.CheckedUtc -Force
-          $src.baseDistribution | Add-Member -NotePropertyName 'lastLocalizationCoveragePercent' -NotePropertyValue $cov -Force
-          $mord = $info.Upstreams | Where-Object { $_.Repo -eq 'MordWraith/Gamehelper' } | Select-Object -First 1
-          if ($mord) {
-            $src.baseDistribution.trackedCommit = $mord.LatestCommit
-            $mEntry = $src.watchedUpstreams | Where-Object { $_.name -eq 'MordWraith/Gamehelper' } | Select-Object -First 1
-            if ($mEntry) { $mEntry.lastSyncedCommit = $mord.LatestCommit; $mEntry.lastSyncedUtc = $mord.LatestDate }
-          }
-          $src | ConvertTo-Json -Depth 8 | Set-Content upstream-sources.json -Encoding utf8
-
-          # 2) Prepend a detailed entry to CHANGELOG.md and write release notes
-          $clArgs = @('scripts\update_changelog.py', '--check', 'upstream-check.json', '--report', 'localization-report.json', '--version', $ver, '--tag', $tag, '--changelog', 'CHANGELOG.md', '--notes-out', 'release-notes.md')
-          if ('${{ inputs.force_release }}' -eq 'true') { $clArgs += '--force' }
-          & python @clArgs
-          if ($LASTEXITCODE -ne 0) { throw "update_changelog.py failed (exit $LASTEXITCODE)" }
-
-          # 3) Commit & push the update record together with the localization report
-          git config user.name 'github-actions[bot]'
-          git config user.email 'github-actions[bot]@users.noreply.github.com'
-          git add upstream-sources.json CHANGELOG.md localization-report.json
-          git diff --cached --quiet
-          if ($LASTEXITCODE -ne 0) {
-            $msg = "chore(sync): GameHelper v$ver 中文适配版 (本地化 $translated/$enKeys 键, $cov%, 记忆库补全 $tmFilled, 待译 $untranslated)"
-            git commit -m $msg
-            git push
-          } else {
-            Write-Host 'No update record changes to commit.'
-          }
-
-      - name: Publish CN Release on GitHub
-        if: steps.check.outputs.dist_update == 'True' || inputs.force_release == true || github.event_name == 'push'
-        uses: softprops/action-gh-release@v2
+          mkdir plan
+          cp upstream-sources.json plan/
+          args=()
+          if [[ "$FORCE" == true ]]; then args+=(--force); fi
+          python scripts/sync.py --ci --manifest plan/upstream-sources.json --report plan/upstream-check.json --write "${args[@]}"
+      - id: plan
+        if: steps.resolve.outputs.build == 'true'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          tag_name: ${{ steps.check.outputs.release_tag }}
-          name: GameHelper ${{ steps.check.outputs.release_tag }} 简体中文适配版
-          fail_on_unmatched_files: true
-          body_path: release-notes.md
-          files: |
-            dist/PoE2-GameHelper-CN-Full-${{ steps.check.outputs.latest_version }}.zip
-            dist/PoE2-GameHelper-CN-Plugins-${{ steps.check.outputs.latest_version }}.zip
+          name: plan-${{ github.run_attempt }}
+          path: plan/*.json
+          if-no-files-found: error
+          retention-days: 7
 
-      - name: Open upstream tracking issue when Gordin/yokkenUA have ahead commits
-        if: steps.check.outputs.upstream_commit_updates != '0'
-        uses: actions/github-script@v7
+  build:
+    name: Windows 编译、汉化和离线测试
+    needs: check
+    if: needs.check.outputs.build == 'true'
+    runs-on: windows-latest
+    timeout-minutes: 35
+    outputs:
+      products: ${{ steps.products.outputs.artifact-id }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          script: |
-            const fs = require('fs');
-            const info = JSON.parse(fs.readFileSync('upstream-check.json', 'utf8'));
-            const updates = info.Upstreams.filter(u => u.Status === 'UPDATE_AVAILABLE');
-            if (updates.length === 0) return;
-            const lines = updates.map(u => `- **${u.Repo}**: \`${u.TrackedCommit}\` -> \`${u.LatestCommit}\` (${u.LatestDate}) — ${u.LatestMessage}`);
-            const digest = updates.map(u => `${u.Repo}=${u.LatestCommit}`).sort().join(';');
-            const marker = `<!-- upstream-digest: ${digest} -->`;
-            const body = `${marker}\n检测到以下上游仓库有新的提交（尚未记录在 \`upstream-sources.json\`）：\n\n${lines.join('\n')}\n\n请检查是否包含新的 PoE 2 客户端偏移更新并同步。`;
-            const title = `[Upstream] 检测到上游新提交 (${updates.map(u => u.Repo).join(', ')})`;
-            const existing = await github.rest.issues.listForRepo({
-              owner: context.repo.owner,
-              repo: context.repo.repo,
-              state: 'open',
-              per_page: 20
-            });
-            const found = existing.data.find(i => i.title.startsWith('[Upstream]'));
-            if (found) {
-              if ((found.body || '').includes(marker)) {
-                console.log('Digest already reported in issue body; skipping duplicate comment.');
-                return;
-              }
-              const comments = await github.rest.issues.listComments({
-                owner: context.repo.owner,
-                repo: context.repo.repo,
-                issue_number: found.number,
-                per_page: 50
-              });
-              if (comments.data.some(c => (c.body || '').includes(marker))) {
-                console.log('Digest already reported in issue comments; skipping duplicate comment.');
-                return;
-              }
-              await github.rest.issues.createComment({
-                owner: context.repo.owner,
-                repo: context.repo.repo,
-                issue_number: found.number,
-                body
-              });
-            } else {
-              await github.rest.issues.create({
-                owner: context.repo.owner,
-                repo: context.repo.repo,
-                title,
-                body
-              });
-            }
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          artifact-ids: ${{ needs.check.outputs.plan }}
+          path: plan
+          merge-multiple: true
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          dotnet-version: '10.0.x'
+      - name: 按锁定清单构建，检查语言、字体、精华状态和两个发行包
+        shell: pwsh
+        env:
+          BASE_VERSION: ${{ needs.check.outputs.version }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $PSNativeCommandUseErrorActionPreference = $true
+          Copy-Item -LiteralPath plan/upstream-sources.json -Destination upstream-sources.json -Force
+          python -m unittest discover -s scripts -v
+          python scripts/supply.py prepare work/cache work/host
+          $cache = (Resolve-Path work/cache).Path
+          & ./scripts/build-and-package.ps1 -GameHelperDir (Resolve-Path work/host).Path -OutputDir "$PWD/dist" -PackageVersion $env:BASE_VERSION -RunSimplifier -CreateZip -StandaloneArchiveDir $cache -UpstreamZipPath "$cache/GameHelper-$env:BASE_VERSION-full.zip" -LocalizationReport "$PWD/dist/localization-report.json"
+      - name: 保留缺译清单和源码合并记录
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: audit-${{ github.run_attempt }}
+          path: |
+            dist/managed-changes.json
+            dist/localization-report.json
+            dist/visible-remaining.json
+            work/extra-plugins/missing-guide.json
+            work/extra-plugins/built.json
+          if-no-files-found: ignore
+          retention-days: 14
+      - id: products
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: packages-${{ github.run_attempt }}
+          path: |
+            dist/PoE2-GameHelper-CN-*.zip
+            dist/localization-report.json
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 7
+
+  publish:
+    name: 独立校验并发布简体中文版
+    needs: [check, build]
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.12'
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          artifact-ids: ${{ needs.check.outputs.plan }}
+          path: plan
+          merge-multiple: true
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          artifact-ids: ${{ needs.build.outputs.products }}
+          path: products
+          merge-multiple: true
+      - name: 从压缩包复核文件和中英文语言键，生成更新说明
+        run: |
+          python scripts/update_changelog.py plan products
+          cat release-notes.md >> "$GITHUB_STEP_SUMMARY"
+      - name: 校对远端主分支与草稿附件，发布并记录版本
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PLANNED_TAG: ${{ needs.check.outputs.tag }}
+        run: python scripts/publish.py

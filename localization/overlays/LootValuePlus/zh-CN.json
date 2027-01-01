@@ -63,5 +63,7 @@
   "settings.compact_values": "简写千位数（1k）",
   "diagnostics.slots.shop": "商店物品",
   "settings.show_shop_overlay": "在商店物品上显示价格",
-  "settings.show_seer_overlay": "在无名先知赠礼上显示价格"
+  "settings.show_seer_overlay": "在无名先知赠礼上显示价格",
+  "diagnostics.slots.war_spoils": "战争战利品",
+  "settings.show_war_spoils_overlay": "在战争战利品奖励上显示估价"
 }
