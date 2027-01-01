@@ -66,3 +66,55 @@ tracker = new();
 tracker.Update([Entity(1, a)], [], b, 20);
 for (int i = 0; i < 6; i++) tracker.Update([], [], a, 20);
 Check(tracker.HasFinished && tracker.LastKnownLocations.Count == 0, "visiting a vanished target removes its clue");
+
+// The host reports 23x23 grid tiles by their upper left corner. A crystal
+// can be more than 15 units from the corner, or even from the centre.
+var origin = new Vector2(92, 92);
+var corner = new Vector2(114.5f, 114.5f);
+var otherTile = origin + new Vector2(23, 0);
+var otherCentre = otherTile + new Vector2(11.5f);
+tracker = new();
+tracker.Update([], tiles = [Vector2.Zero, origin, origin], b, 20, 23);
+Check(tiles.SequenceEqual([new Vector2(11.5f), new Vector2(103.5f)]), "show tile centres once, including the edge of a map");
+tracker.Update([Entity(71, corner, sleeping:true)], tiles = [origin, otherTile], b, 20, 23);
+Check(tiles.SequenceEqual([otherCentre]), "a distant corner target suppresses only its own terrain hint");
+tracker.Update([], tiles = [origin, otherTile], b, 20, 23);
+Check(tiles.SequenceEqual([otherCentre]) && tracker.LastKnownLocations.SequenceEqual([corner]), "an unloaded target keeps its last location without a second tile");
+tracker.Update([Entity(71, corner, false)], tiles = [origin, otherTile], b, 20, 23);
+Check(tiles.SequenceEqual([otherCentre]) && tracker.LastKnownLocations.Count == 0, "a spent corner crystal removes the whole tile hint");
+tracker = new();
+for (int i = 0; i < 5; i++) tracker.Update([], [a], a, 20);
+tracker.Update([], [], b, 20);
+tracker.Update([], tiles = [a], a, 20);
+Check(tiles.SequenceEqual([a]) && !tracker.HasFinished, "interrupted tile visits do not count as consecutive empties");
+for (int i = 0; i < 5; i++) tracker.Update([], [a], a, 20);
+Check(tracker.Update([Entity(72, a, sleeping:true)], [a], b, 20).Count == 1, "a late sleeping entity overrides a previously empty tile");
+
+var history = new EssenceHistory();
+tracker = new(history.Enter("A1"));
+tracker.Update([Entity(1, a), Entity(2, b)], [], a, 20);
+tracker.Update([Entity(1, Vector2.Zero, false)], [], a, 20);
+Check(tracker.LastKnownLocations.SequenceEqual([b]), "a crystal that loses its position on opening clears its remembered spot");
+var another = new EncounterTracker(history.Enter("B2"));
+Check(!another.HasFinished && another.Update([Entity(1, a, sleeping:true)], [], b, 20).Count == 1,
+    "a new map can reuse an id and coordinates from the previous map");
+tracker = new(history.Enter("A1"));
+Check(tracker.HasFinished && tracker.LastKnownLocations.Count == 0, "returning through a portal keeps only completed markers");
+for (int i = 0; i < 8; i++)
+{
+    remaining = tracker.Update([Entity(1, a, sleeping:true), Entity(2, b, sleeping:true)], tiles = [a, b], b, 20);
+    if (remaining.Count != 1 || remaining[0].EntityId != 2 || tiles.Count != 0) throw new Exception("sleeping cache resurrected a crystal");
+}
+Check(tracker.HasFinished && tracker.LastKnownLocations.Count == 0, "repeated stale sleeping copies cannot revive a completed encounter or hide a second target");
+Check(tracker.Update([Entity(1, a), Entity(2, b, sleeping:true)], [], b, 20).Count == 2,
+    "fresh interactable evidence still wins after an area return");
+Check(!EssenceHistory.Matches("A1", "B2") && !EssenceHistory.Matches("", "") && !EssenceHistory.Matches("0", "0") &&
+    EssenceHistory.Matches("A1", "A1"), "reuse preloads only for the same valid instance");
+history.Enter("").Ids.Add(17);
+history.Enter("0").Ids.Add(17);
+Check(!history.Enter("").Any && !history.Enter("0").Any, "loading placeholders never get a shared history");
+for (int i = 0; i < 20; i++) history.Enter("C" + i);
+Check(!history.Enter("A1").Any, "old area entries are evicted");
+history.Enter("A1").Ids.Add(1);
+history.Clear();
+Check(!history.Enter("A1").Any, "closing the game discards instance history");

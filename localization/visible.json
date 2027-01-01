@@ -1042,8 +1042,7 @@
     "Radar.Radar::EnsureMapTexture|HeightLen=": "高度数据长度=",
     "Radar.Radar::EnsureMapTexture|TileHeightMul=": "地块高度倍率=",
     "Radar.Radar::EnsureMapTexture|Failed to resize the walkable map.": "无法调整可通行地图大小。",
-    "Radar.Radar::AddNewPOIWidget|POI Path selected: ": "已选兴趣点路径： ",
-    "Radar.Radar::ShowPOIWidget|Important Terrain POIs in Area: ": "区域内的重要地形标记： "
+    "Radar.Radar::AddNewPOIWidget|POI Path selected: ": "已选兴趣点路径： "
   },
   "RecruitTracker": {
     "RecruitTracker.RecruitTrackerCore::DrawUI|[RecruitTracker] paused for ": "[招募记录] 出错，暂停 ",

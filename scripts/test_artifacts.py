@@ -7,16 +7,33 @@ from tempfile import TemporaryDirectory
 import unittest
 from zipfile import ZipFile
 
-from audit_display import caption, examine, language_gaps
-from display_text import localize_targets
+from audit_display import caption, examine, language_gaps, needs_translation
+from display_text import localize_targets, patch_radar_title
 from localize_upstream import build_translation_memory, process_dir
 from publish import verify_assets
 from supply import digest, extract
 from sync import ROOT, save
-from verify_release import check_path, compare_shared, validate_languages
+from verify_release import check_path, compare_shared, validate_languages, validate_recovery
+from update_changelog import validate_launcher
 
 
 class LanguageTests(unittest.TestCase):
+    def test_mixed_language_including_zh_only_is_checked(self):
+        for value in ('显示 POI', '区域 Boss 图标', '隐藏Radar', '在 Genesis Tree 同步', '蜂血：{0}', '红色 NO PRICE'):
+            with self.subTest(value=value):
+                self.assertTrue(needs_translation(value))
+        for value in ('雷达###Radar', '价格 {0:0.##}##Boss', '文件 Plugins/Radar/icons.png',
+                      '日志 AutoQuit.txt', '打开 Path of Building 2', 'PoB', '怪物词缀 MonsterMod'):
+            with self.subTest(value=value):
+                self.assertFalse(needs_translation(value))
+        with TemporaryDirectory() as td, ZipFile(BytesIO(), 'w') as z:
+            zh = {'tracker': 'Hiveblood：请前往创生之树'}
+            save(Path(td)/'Localization/zh-CN.json', zh)
+            self.assertEqual(language_gaps(Path(td))[1][0]['key'], 'tracker')
+            z.writestr('Plugins/Hiveblood/Localization/zh-CN.json', json.dumps(zh))
+            with self.assertRaisesRegex(ValueError, 'tracker'):
+                validate_languages(z, z.namelist())
+
     def test_english_only_must_enter_report(self):
         with TemporaryDirectory() as td:
             loc = Path(td)/'Localization'
@@ -53,6 +70,17 @@ class LanguageTests(unittest.TestCase):
                 with self.assertRaises(ValueError):
                     validate_languages(z,z.namelist())
 
+    def test_radar_area_title_uses_current_area_and_keeps_widget_id(self):
+        original = 'this.PluginText.Title("poi.in_area", $"Important Terrain POIs in Area: {this.currentAreaName}", "import_time_in_area")'
+        code = {'Radar.cs': 'ImGui.CollapsingHeader(' + original + ')'}
+        patch_radar_title(code)
+        self.assertEqual(code['Radar.cs'], 'ImGui.CollapsingHeader(this.PluginText.F("poi.in_area", "Important Terrain POIs in Area: {0}", this.currentAreaName) + "###import_time_in_area")')
+        zh = json.loads((ROOT/'localization/overlays/Radar/zh-CN.json').read_bytes())['poi.in_area']
+        self.assertEqual(zh.format('试炼之地'), '当前区域的地形兴趣点：试炼之地')
+        for unexpected in ['', original * 2]:
+            with self.assertRaisesRegex(ValueError, 'Radar.cs'):
+                patch_radar_title({'Radar.cs': unexpected})
+
     def test_radar_does_not_rename_match_keys_or_ignore_new_labels(self):
         with TemporaryDirectory() as td:
             file = Path(td)/'important_tgt_files.txt'
@@ -67,6 +95,44 @@ class LanguageTests(unittest.TestCase):
 
 
 class ArtifactTests(unittest.TestCase):
+    def test_recovery_contains_final_merged_language(self):
+        legacy = (ROOT/'localization/standalone/RitualHelper/zh-CN.json').read_bytes()
+        merged = b'{"overlay":1,"tm":2}'
+        for recovery, old, error in [(merged, legacy, None), (b'{"overlay":1}', legacy, 'Atlas'),
+                                     (merged, b'{}', 'RitualHelper')]:
+            with self.subTest(error=error), ZipFile(BytesIO(), 'w') as z:
+                z.writestr('Plugins/Atlas/Localization/zh-CN.json', merged)
+                z.writestr('Optional-zh-CN/Atlas/Localization/zh-CN.json', recovery)
+                z.writestr('Optional-zh-CN/RitualHelper/Localization/zh-CN.json', old)
+                if error:
+                    with self.assertRaisesRegex(ValueError, error):
+                        validate_recovery(z, ['Atlas'])
+                else:
+                    validate_recovery(z, ['Atlas'])
+
+    def test_launcher_verification_is_bound_to_dll_history_and_cleanup(self):
+        catalog = json.loads((ROOT/'localization/launcher.json').read_bytes())
+        dll = b'\x00'.join(s.encode('utf-16le') for group in ('ui','history') for s in catalog[group].values())
+        history = {'releases': [{'changelog':['A', ' ', 'B']}, {'changelog':['C']}]}
+        audit = dict(defaultLanguage='zh-CN', languages=['zh-CN','en','de'], releases=2, historyLines=3,
+                     captions=len(catalog['ui']), templates=len(catalog['templates']), assertions=500,
+                     pluginsPreserved=49, cleanupRuns=2, sha256=hashlib.sha256(dll).hexdigest())
+        with ZipFile(BytesIO(), 'w') as z:
+            z.writestr('GameHelper.App.dll', dll)
+            z.writestr('changelog-history.json', json.dumps(history))
+            validate_launcher(z, audit, 49)
+            for key, wrong in [('sha256','0'*64), ('historyLines',4), ('releases',1), ('captions',0),
+                               ('templates',0), ('defaultLanguage','en'), ('languages',['en']),
+                               ('cleanupRuns',1), ('pluginsPreserved',48), ('assertions',0)]:
+                with self.subTest(key=key), self.assertRaisesRegex(ValueError, 'Launcher'):
+                    validate_launcher(z, {**audit, key:wrong}, 49)
+        # A new digest alone cannot make an untranslated original launcher valid.
+        with ZipFile(BytesIO(), 'w') as z:
+            z.writestr('GameHelper.App.dll', b'original')
+            z.writestr('changelog-history.json', json.dumps(history))
+            with self.assertRaisesRegex(ValueError, 'Launcher'):
+                validate_launcher(z, dict(audit, sha256=hashlib.sha256(b'original').hexdigest()), 49)
+
     def test_shared_mismatch_absent_and_extra(self):
         full = {'GameHelper.exe':b'host','Plugins/A/A.dll':b'a','fonts/GameHelperCN-Medium.ttf':b'font'}
         shared = {k:v for k,v in full.items() if not k.endswith('.exe')}

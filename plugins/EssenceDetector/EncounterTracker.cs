@@ -12,32 +12,33 @@ namespace EssenceDetector
         private const float ClusterRadius = 15f;
         private const float VisitRadius = 32f;
         private const int MissingScans = 6;
-        private readonly HashSet<uint> finishedIds = new();
-        private readonly List<Vector2> finishedSpots = new();
+        private readonly EssenceCompletion completed;
         private readonly Dictionary<uint, (Vector2 Position, int Misses)> seen = new();
         private readonly Dictionary<Vector2, int> tileVisits = new();
 
-        internal bool HasFinished => this.finishedIds.Count != 0 || this.finishedSpots.Count != 0;
+        internal EncounterTracker(EssenceCompletion? completed = null) => this.completed = completed ?? new();
+
+        internal bool HasFinished => this.completed.Any;
         // Publish a fresh list on each scan. A previous render snapshot can still hold the old one.
         internal List<Vector2> LastKnownLocations { get; private set; } = new();
 
         internal static bool Near(Vector2 a, Vector2 b, float radius = ClusterRadius) =>
             a != Vector2.Zero && b != Vector2.Zero && Vector2.DistanceSquared(a, b) <= radius * radius;
 
-        private bool Cleared(Vector2 p) => this.finishedSpots.Any(s => Near(s, p));
+        private bool Cleared(Vector2 p) => this.completed.Spots.Any(s => Near(s, p));
 
         private void Finish(uint id, Vector2 p)
         {
             if (id != 0)
             {
-                this.finishedIds.Add(id);
+                this.completed.Ids.Add(id);
                 if (this.seen.Remove(id, out var previous) && p == Vector2.Zero) p = previous.Position;
             }
-            if (p != Vector2.Zero && !this.Cleared(p)) this.finishedSpots.Add(p);
+            if (p != Vector2.Zero && !this.Cleared(p)) this.completed.Spots.Add(p);
         }
 
         internal List<DetectedEssenceEntity> Update(IEnumerable<DetectedEssenceEntity> observations,
-            List<Vector2> tiles, Vector2 player, float linkRadius)
+            List<Vector2> tiles, Vector2 player, float linkRadius, float tileSize = 0)
         {
             var direct = new List<DetectedEssenceEntity>();
             var linked = new List<DetectedEssenceEntity>();
@@ -58,7 +59,7 @@ namespace EssenceDetector
 
             // A current, interactable crystal or a live awake monster outranks an old location.
             // A stale sleeping copy of an opened crystal or a corpse must not resurrect it.
-            direct.RemoveAll(e => (this.finishedIds.Contains(e.EntityId) || this.Cleared(e.GridPosition)) &&
+            direct.RemoveAll(e => (this.completed.Ids.Contains(e.EntityId) || this.Cleared(e.GridPosition)) &&
                 !(e.Source == EssenceDetectionSource.AwakeEntity && (e.IsMonster || e.IsInteractable)));
             foreach (var e in direct)
             {
@@ -83,20 +84,41 @@ namespace EssenceDetector
                 remembered.Add(pos);
             }
             this.LastKnownLocations = remembered;
-            foreach (var p in tiles.Distinct())
+            // TGT coordinates are tile origins. Draw the centre and match the whole
+            // footprint, even when the crystal is in the far corner of a tile.
+            float half = tileSize / 2;
+            bool Covers(Vector2 centre, Vector2 pos) => tileSize <= 0 ? Near(centre, pos) : (pos != Vector2.Zero &&
+                pos.X >= centre.X - half && pos.X < centre.X + half &&
+                pos.Y >= centre.Y - half && pos.Y < centre.Y + half);
+            var centres = tiles.Select(p => p + new Vector2(half)).Distinct().ToArray();
+            tiles.Clear();
+            foreach (var p in this.tileVisits.Keys.ToArray())
             {
-                if (this.Cleared(p)) continue;
-                if (!Near(player, p, VisitRadius) || direct.Any(e => Near(e.GridPosition, p)))
+                if (!centres.Contains(p)) this.tileVisits.Remove(p);
+            }
+            foreach (var p in centres)
+            {
+                if (this.completed.EmptyTiles.Contains(p) || this.completed.Spots.Any(q => Covers(p, q)) ||
+                    direct.Any(e => Covers(p, e.GridPosition)) || remembered.Any(q => Covers(p, q)))
                 {
                     this.tileVisits.Remove(p);
                     continue;
                 }
-                int count = this.tileVisits.GetValueOrDefault(p) + 1;
-                if (count >= MissingScans) this.Finish(0, p);
-                else this.tileVisits[p] = count;
+                if (Near(player, p, VisitRadius))
+                {
+                    int count = this.tileVisits.GetValueOrDefault(p) + 1;
+                    if (count >= MissingScans)
+                    {
+                        // An empty terrain hint must never suppress a late real entity.
+                        this.completed.EmptyTiles.Add(p);
+                        this.tileVisits.Remove(p);
+                        continue;
+                    }
+                    this.tileVisits[p] = count;
+                }
+                else this.tileVisits.Remove(p);
+                tiles.Add(p);
             }
-            var unique = new HashSet<Vector2>();
-            tiles.RemoveAll(p => !unique.Add(p) || this.Cleared(p) || direct.Any(e => Near(e.GridPosition, p)) || remembered.Any(q => Near(p, q)));
             return active;
         }
 

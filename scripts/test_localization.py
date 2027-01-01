@@ -1,6 +1,8 @@
 """Run with python -m unittest discover -s scripts (no game or network required)."""
 import json
 from pathlib import Path
+import subprocess
+import sys
 from tempfile import TemporaryDirectory
 import unittest
 
@@ -11,6 +13,19 @@ OVERLAYS = Path(__file__).resolve().parents[1] / "localization" / "overlays"
 
 
 class LocalizationTests(unittest.TestCase):
+    def test_current_ritual_keeps_merged_resources_despite_shared_legacy_keys(self):
+        with TemporaryDirectory() as tmp:
+            loc = Path(tmp)/'Plugins/RitualHelper/Localization'
+            loc.mkdir(parents=True)
+            en = {'tab.defer': 'Defer', 'settings.diagnose_help': 'NO PRICE'}
+            zh = {'tab.defer': '延后', 'settings.diagnose_help': '无报价'}
+            for lang, data in [('en-US', en), ('zh-CN', zh)]:
+                (loc/f'{lang}.json').write_text(json.dumps(data), encoding='utf-8')
+            script = Path(__file__).with_name('localize_upstream.py')
+            subprocess.run([sys.executable, str(script), '--upstream', tmp,
+                            '--report', str(Path(tmp)/'report.json')], check=True, capture_output=True)
+            self.assertEqual(json.loads((loc/'zh-CN.json').read_bytes()), zh)
+
     def test_siege_column(self):
         path = OVERLAYS / "Conquerors" / "zh-CN.json"
         old = load_overlay(path, {"summary.siege": "Back 3 reserved for siege"})

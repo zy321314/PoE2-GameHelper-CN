@@ -7,7 +7,7 @@ import re
 import stat
 from zipfile import ZipFile
 
-from audit_display import LATIN, CJK, TERMS, caption
+from audit_display import needs_translation
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -58,16 +58,27 @@ def shared(name):
 
 
 def validate_languages(z, names):
-    for name in names:
-        if not name.endswith('Localization/en-US.json'):
-            continue
-        en = json.loads(z.read(name))
-        zh = json.loads(z.read(name.removesuffix('en-US.json') + 'zh-CN.json'))
-        for key, value in en.items():
+    folders = {n.rsplit('/', 1)[0] for n in names if n.endswith(('Localization/en-US.json', 'Localization/zh-CN.json'))
+               and not n.startswith('Optional-zh-CN/')}
+    for folder in sorted(folders):
+        name = folder + '/en-US.json'
+        en = json.loads(z.read(name)) if name in names else {}
+        zh = json.loads(z.read(folder + '/zh-CN.json'))
+        for key in sorted(en.keys() | zh.keys()):
             text = zh.get(key, '').strip()
-            if (not text or sorted(FORMAT.findall(value)) != sorted(FORMAT.findall(text))
-                    or (LATIN.search(caption(text)) and not CJK.search(text) and text not in TERMS)):
-                raise ValueError(f'Missing or malformed translation: {name} {key}')
+            if needs_translation(text) or (key in en and sorted(FORMAT.findall(en[key])) != sorted(FORMAT.findall(text))):
+                raise ValueError(f'Missing or malformed translation: {folder} {key}')
+
+
+def validate_recovery(z, plugins):
+    for name in plugins:
+        suffix = f'{name}/Localization/zh-CN.json'
+        if z.read('Optional-zh-CN/' + suffix) != z.read('Plugins/' + suffix):
+            raise ValueError(f'Stale standalone translation: {name}')
+    # The historical standalone plugin has its own captions for the same keys.
+    legacy = 'RitualHelper/Localization/zh-CN.json'
+    if json.loads(z.read('Optional-zh-CN/' + legacy)) != json.loads((ROOT / 'localization/standalone/RitualHelper/zh-CN.json').read_bytes()):
+        raise ValueError('Incorrect legacy RitualHelper translation')
 
 
 def check_zip(path, version, lock):
@@ -122,6 +133,7 @@ def check_zip(path, version, lock):
             if hashlib.sha256(z.read('Plugins/' + resource)).hexdigest() != pin['sha256']:
                 raise ValueError('Unexpected data asset: ' + resource)
         validate_languages(z, names)
+        validate_recovery(z, bundle['plugins'])
 
         def labels(value):
             if isinstance(value, dict):

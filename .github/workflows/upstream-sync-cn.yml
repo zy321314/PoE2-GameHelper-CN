@@ -2,17 +2,10 @@ name: 中文版上游同步与发布
 
 on:
   schedule:
-    - cron: '13,43 * * * *'
+    - cron: '26,56 * * * *'
   push:
     branches: [main]
-    paths:
-      - '.github/workflows/upstream-sync-cn.yml'
-      - '.gitattributes'
-      - 'upstream-sources.json'
-      - 'scripts/**'
-      - 'localization/**'
-      - 'plugins/**'
-      - 'tools/**'
+    # sync.py checks the tracked inputs and skips documentation-only changes.
   workflow_dispatch:
     inputs:
       force_release:
@@ -90,7 +83,7 @@ jobs:
       - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
         with:
           dotnet-version: '10.0.x'
-      - name: 按锁定清单构建，检查语言、字体、精华状态和两个发行包
+      - name: 按清单构建，检查启动器、语言、字体、精华状态和两个发行包
         shell: pwsh
         env:
           BASE_VERSION: ${{ needs.check.outputs.version }}
@@ -109,6 +102,7 @@ jobs:
           name: audit-${{ github.run_attempt }}
           path: |
             dist/managed-changes.json
+            dist/launcher-report.json
             dist/localization-report.json
             dist/visible-remaining.json
             work/extra-plugins/missing-guide.json

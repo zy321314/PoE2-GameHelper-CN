@@ -8,6 +8,7 @@
   </PropertyGroup>
   <ItemGroup>
     <Compile Include="$(EssenceDir)/EncounterTracker.cs" />
+    <Compile Include="$(EssenceDir)/EssenceHistory.cs" />
     <Compile Include="$(EssenceDir)/EssenceModels.cs" />
     <Compile Include="$(EssenceDir)/EssenceMapProjection.cs" />
     <Compile Include="$(EssenceDir)/EssenceMatcher.cs" />

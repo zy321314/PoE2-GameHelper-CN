@@ -50,12 +50,30 @@ internal static class CnDisplay
 '''
 
 
+def patch_radar_title(code):
+    # Title only resolves a resource key. Format the area name first and
+    # preserve the stable ImGui ID in every language, including the fallback.
+    replace(code, 'Radar.cs',
+            'this.PluginText.Title("poi.in_area", $"Important Terrain POIs in Area: {this.currentAreaName}", "import_time_in_area")',
+            'this.PluginText.F("poi.in_area", "Important Terrain POIs in Area: {0}", this.currentAreaName) + "###import_time_in_area"', 1)
+
+
 def patch_radar(code, managed):
+    patch_radar_title(code)
     # Match the detector's fallback and ignore a sleeping copy once a crystal opened.
-    for file in ('EssenceMapProjection.cs', 'EssencePlacement.cs'):
+    for file in ('EssenceMapProjection.cs', 'EssencePlacement.cs', 'EssenceHistory.cs'):
         code[file] = (managed / 'EssenceDetector' / file).read_text(encoding='utf-8')
+    replace(code, 'Radar.cs', 'private MapContent mapContent = new();', '''private MapContent mapContent = new();
+        private readonly EssenceDetector.EssenceHistory essenceHistory = new();''', 1)
+    replace(code, 'Radar.cs', 'this.mapContent = new();', '''this.mapContent = new()
+            {
+                CompletedEssences = this.essenceHistory.Enter(Core.States.InGameStateObject.CurrentAreaInstance.AreaHash).Ids,
+            };''', 1)
+    replace(code, 'Radar.cs', 'this.onGameClose = null;', 'this.onGameClose = null;\n            this.essenceHistory.Clear();', 1)
+    replace(code, 'Radar.cs', 'yield return new Wait(GameHelperEvents.OnClose);',
+            'yield return new Wait(GameHelperEvents.OnClose);\n                this.essenceHistory.Clear();', 1)
     replace(code, 'Radar.cs', 'this.mapContent.Essences.Clear();', 'this.mapContent.StartEssenceFrame();')
-    replace(code, 'MapContent.cs', 'internal void ObserveEssence(uint id,', """private readonly HashSet<uint> completedEssences = new();
+    replace(code, 'MapContent.cs', 'internal void ObserveEssence(uint id,', """internal HashSet<uint> CompletedEssences { get; init; } = new();
         private bool hasSeenCrystal;
         internal void StartEssenceFrame()
         {
@@ -64,25 +82,25 @@ def patch_radar(code, managed):
         }
 
         internal void ObserveEssence(uint id,""")
-    replace(code, 'MapContent.cs', 'this.Essences[id] = (position, height);', """if (this.completedEssences.Contains(id)) return;
+    replace(code, 'MapContent.cs', 'this.Essences[id] = (position, height);', """if (this.CompletedEssences.Contains(id)) return;
             this.hasSeenCrystal = true;
             this.Essences[id] = (position, height);""")
     replace(code, 'MapContent.cs', 'if (target.IsTargetable && entity.TryGetComponent<Render>(out var crystal))',
             """if (!target.IsTargetable)
                     {
                         this.hasSeenCrystal = true;
-                        this.completedEssences.Add(entity.Id);
+                        this.CompletedEssences.Add(entity.Id);
                         this.essenceRewards.Remove(entity.Id);
                         this.Essences.Remove(entity.Id);
                     }
                     else if (EssenceDetector.EssencePlacement.TryGet(entity,
                         Core.States.InGameStateObject.CurrentAreaInstance.GridHeightData, out var position, out var height))""")
-    replace(code, 'MapContent.cs', 'var pos = crystal.GridPosition;', 'this.completedEssences.Remove(entity.Id);')
+    replace(code, 'MapContent.cs', 'var pos = crystal.GridPosition;', 'this.CompletedEssences.Remove(entity.Id);')
     replace(code, 'MapContent.cs', 'new Vector2(pos.X, pos.Y), crystal.TerrainHeight, monolith?.Rewards',
             'position, height, monolith?.Rewards')
     replace(code, 'MapContent.cs', 'if (this.essence) this.icons.Add((settings.EssenceIcons["Essence"], text.T("content.essence", "Essences")));',
             """if (this.Essences.Count > 0) this.icons.Add((settings.EssenceIcons["Essence"], text.T("content.essence", "Essences")));
-            else if (this.essence && !this.hasSeenCrystal) this.icons.Add((settings.EssenceIcons["Essence"], "精华线索（暂无坐标）"));""")
+            else if (this.essence && !this.hasSeenCrystal && this.CompletedEssences.Count == 0) this.icons.Add((settings.EssenceIcons["Essence"], "精华线索（暂无坐标）"));""")
     replace(code, 'Radar.cs', 'entity.TryGetComponent<Render>(out var crystal))',
             'EssenceDetector.EssencePlacement.TryGet(entity, heights, out var cnGrid, out var cnHeight))', 1)
     replace(code, 'Radar.cs', 'var grid = crystal.GridPosition;', '')

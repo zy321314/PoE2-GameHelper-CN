@@ -22,13 +22,13 @@
   "settings.hops_hint": "数字显示在名称后方。(0) 表示当前可进入，(3) 表示需先经过 3 张地图，(?) 表示路线未知。",
   "panel.my_groups_routes_count": "已找到路线：{0}",
   "panel.unverified_nodes": "待校验地图（拖动星图刷新）：{0:N0}",
-  "settings.my_groups_empty": "在 Atlas 设置中未找到匹配的“我的分组”。",
-  "settings.my_groups_filter": "来自 Atlas 的分组：",
+  "settings.my_groups_empty": "“异界星图”插件的“我的分组”中没有匹配项。",
+  "settings.my_groups_filter": "“异界星图”插件中的分组：",
   "settings.my_groups_max_per_rule": "每条规则最大路线数（0 = 全部）",
   "settings.my_groups_presets": "包含内置预设",
-  "settings.my_groups_routes": "显示“我的分组”路线（来自 Atlas）",
+  "settings.my_groups_routes": "显示“异界星图”插件中“我的分组”的路线",
   "window.my_groups.disabled": "已隐藏路线",
-  "window.my_groups.empty": "Atlas 设置中没有“我的分组”。",
+  "window.my_groups.empty": "尚未在“异界星图”插件中设置“我的分组”。",
   "window.my_groups.routes": "路线",
   "window.my_groups.title": "我的分组"
 }

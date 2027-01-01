@@ -340,11 +340,12 @@ def main():
         loc_dir = os.path.join(plugins_dir, name, 'Localization')
         has_loc_dir = os.path.isdir(loc_dir)
         overlay_path = os.path.join(overlay_root, name, 'zh-CN.json')
-        # Match the actual release dictionary, not the installed GH version or Git tag.
-        if name in ('RitualHelper', 'RunecraftHelper'):
+        # RitualHelper shares tab.defer with its historical standalone version.
+        # Its current CN resources come from the merged plugin source tree. The
+        # historical table is only for manual recovery in Optional-zh-CN.
+        if name == 'RunecraftHelper':
             keys = load_json(os.path.join(loc_dir, 'en-US.json')) or {}
-            if ((name == 'RitualHelper' and 'tab.defer' in keys) or
-                    (name == 'RunecraftHelper' and 'exp.strategy' in keys)):
+            if 'exp.strategy' in keys:
                 overlay_path = os.path.join(repo, 'localization', 'standalone', name, 'zh-CN.json')
         has_overlay = os.path.isfile(overlay_path)
 

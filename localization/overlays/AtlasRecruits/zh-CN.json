@@ -13,7 +13,7 @@
   "window.title": "星图招募",
   "window.clear": "清空",
   "window.search_hint": "搜索兵种、特性或描述…",
-  "window.filter_undying": "仅显示不减员兵种（NeverRemoved）",
+  "window.filter_undying": "仅显示不会减员的兵种",
   "window.filter_undying_hint": "阵亡后仍保留在军队中",
   "window.summary": "显示 {0} 个前哨，共 {1} 个，已追踪 {2} 个",
   "window.debug": "调试：星图节点 {0}，前哨 {1}，有效 {2}，跳过 {3}",

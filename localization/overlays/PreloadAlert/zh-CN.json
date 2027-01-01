@@ -25,7 +25,7 @@
   "preloads.none_found": "未找到重要预载项。是否忘记将 preload.txt 文件复制到预载警报插件目录？",
   "section.all_important_preloads": "所有重要预载",
   "section.settings": "设置",
-  "settings.description": "如果发现新的内容并想加入预载列表，可以使用 Core -> Data Visualization -> CurrentAreaLoadedFiles 功能。",
+  "settings.description": "如需添加新内容，可在“数据可视化”中查看当前区域已加载的文件（CurrentAreaLoadedFiles）。",
   "settings.hide_in_town_hideout": "城镇或藏身处中隐藏",
   "settings.hide_locked_not_ingame": "锁定且不在游戏中时隐藏",
   "settings.hide_when_empty": "未发现预载时隐藏",

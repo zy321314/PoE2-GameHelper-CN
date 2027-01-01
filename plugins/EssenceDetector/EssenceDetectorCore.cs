@@ -19,6 +19,7 @@ namespace EssenceDetector
     using GameHelper.RemoteObjects.States.InGameStateObjects;
     using GameHelper.Utils;
     using GameOffsets.Natives;
+    using GameOffsets.Objects.States.InGameState;
     using GameOffsets.Objects.UiElement;
     using ImGuiNET;
     using Newtonsoft.Json;
@@ -35,6 +36,7 @@ namespace EssenceDetector
         private const float MaxPlausibleCoordAbs = 1_000_000f;
         private static readonly Vector2 TopLeftDefaultPos = new(18f, 18f);
 
+        private readonly EssenceHistory history = new();
         private EncounterTracker encounters = new();
         private readonly object preloadLock = new();
         private readonly List<string> cachedPreloadHits = new();
@@ -43,6 +45,7 @@ namespace EssenceDetector
         private readonly BeastSpiritDatabase beastSpiritDb = new();
 
         private ActiveCoroutine? areaChangedCoroutine;
+        private ActiveCoroutine? gameClosedCoroutine;
         private ActiveCoroutine? preloadsUpdatedCoroutine;
         private ActiveCoroutine? periodicScanCoroutine;
 
@@ -73,6 +76,7 @@ namespace EssenceDetector
             this.ResetAreaCache(isGameOpened ? Core.States.InGameStateObject.CurrentAreaInstance.AreaHash ?? string.Empty : string.Empty);
 
             this.areaChangedCoroutine = CoroutineHandler.Start(this.OnAreaChangedLoop(), "[EssenceDetector] AreaChanged");
+            this.gameClosedCoroutine = CoroutineHandler.Start(this.OnGameClosedLoop(), "[EssenceDetector] GameClosed");
             this.preloadsUpdatedCoroutine = CoroutineHandler.Start(this.OnPreloadsUpdatedLoop(), "[EssenceDetector] PreloadsUpdated");
             this.periodicScanCoroutine = CoroutineHandler.Start(this.OnPeriodicScanLoop(), "[EssenceDetector] PeriodicScan");
 
@@ -88,6 +92,8 @@ namespace EssenceDetector
         {
             this.areaChangedCoroutine?.Cancel();
             this.areaChangedCoroutine = null;
+            this.gameClosedCoroutine?.Cancel();
+            this.gameClosedCoroutine = null;
 
             this.preloadsUpdatedCoroutine?.Cancel();
             this.preloadsUpdatedCoroutine = null;
@@ -95,6 +101,7 @@ namespace EssenceDetector
             this.periodicScanCoroutine?.Cancel();
             this.periodicScanCoroutine = null;
 
+            this.history.Clear();
             this.ResetAreaCache(string.Empty);
         }
 
@@ -128,7 +135,7 @@ namespace EssenceDetector
         {
             ImGui.TextWrapped(this.PluginText.T(
                 "settings.intro",
-                "剧情地图与异界地图全通用：进图 0 秒通过预加载内存判断有无精华；扫描远距休眠与活跃精华实体，在左上角悬浮窗完整显示精华内全部词缀（中英双语+高亮关注词缀），并直接显示可驯服野兽的基础精魂保留与当前角色效率折算保留。"));
+                "在剧情和异界地图中检测精华。预加载仅表示有线索，载入有效坐标后会在大地图标出位置。激活晶柱后继续跟踪存活的精华怪物，并显示词缀和野兽精魂保留。"));
             ImGui.Separator();
 
             if (ImGui.CollapsingHeader(this.PluginText.Title("section.general", "左上角悬浮窗与显示选项", "EDGeneral"), ImGuiTreeNodeFlags.DefaultOpen))
@@ -315,6 +322,7 @@ namespace EssenceDetector
             }
 
             var snapshot = Volatile.Read(ref this.latestSnapshot);
+            if (!string.Equals(snapshot.AreaHash, inGameState.CurrentAreaInstance.AreaHash, StringComparison.Ordinal)) return;
             if (this.Settings.HideWhenNoEssence && this.Settings.Locked && (snapshot.PreloadsReady || !this.Settings.EnablePreloadDetection || snapshot.HasFinished) && !snapshot.HasEssence && !snapshot.HasClues)
             {
                 return;
@@ -814,6 +822,16 @@ namespace EssenceDetector
             }
         }
 
+        private IEnumerator<Wait> OnGameClosedLoop()
+        {
+            while (true)
+            {
+                yield return new Wait(GameHelperEvents.OnClose);
+                this.history.Clear();
+                this.ResetAreaCache(string.Empty);
+            }
+        }
+
         private IEnumerator<Wait> OnAreaChangedLoop()
         {
             while (true)
@@ -835,6 +853,9 @@ namespace EssenceDetector
                 yield return new Wait(0.25d);
                 try
                 {
+                    // Returning through a portal can reuse a finished preload scan
+                    // without raising PreloadsUpdated for a second time.
+                    if (!this.preloadsReady) this.RefreshPreloadsFromMemory();
                     this.RefreshEntityAndTileSnapshot(forceSleepingScan: true);
                 }
                 catch (Exception ex)
@@ -900,7 +921,7 @@ namespace EssenceDetector
         private void ResetAreaCache(string newAreaHash)
         {
             this.currentAreaHash = newAreaHash;
-            this.encounters = new();
+            this.encounters = new(this.history.Enter(newAreaHash));
             this.preloadsReady = false;
             this.totalPreloadsScanned = 0;
             this.lastSleepingScanCount = 0;
@@ -922,6 +943,7 @@ namespace EssenceDetector
                 AreaId = areaId,
                 AreaName = areaName,
                 AreaHash = newAreaHash,
+                HasFinished = this.encounters.HasFinished,
                 AreaAct = areaAct,
                 AreaLevel = areaLevel,
                 IsEndgameMap = isEndgameMap,
@@ -935,8 +957,10 @@ namespace EssenceDetector
             var detectedTypes = new SortedSet<string>(StringComparer.OrdinalIgnoreCase);
             var total = 0;
 
+            var hash = this.currentAreaHash;
             if (this.Settings.EnablePreloadDetection)
             {
+                if (!EssenceHistory.Matches(hash, Core.CurrentAreaLoadedFiles.ScannedAreaHash)) return;
                 var pathNames = Core.CurrentAreaLoadedFiles.PathNames;
                 total = pathNames.Count;
                 foreach (var kv in pathNames)
@@ -961,12 +985,14 @@ namespace EssenceDetector
 
             lock (this.preloadLock)
             {
+                if (hash != this.currentAreaHash || (this.Settings.EnablePreloadDetection &&
+                    !EssenceHistory.Matches(hash, Core.CurrentAreaLoadedFiles.ScannedAreaHash))) return;
                 this.cachedPreloadHits.Clear();
                 this.cachedPreloadHits.AddRange(matchedPaths);
                 this.cachedPreloadTypes.Clear();
                 this.cachedPreloadTypes.AddRange(detectedTypes);
                 this.totalPreloadsScanned = total;
-                this.preloadsReady = !this.Settings.EnablePreloadDetection || total > 0;
+                this.preloadsReady = true;
             }
         }
 
@@ -1013,7 +1039,8 @@ namespace EssenceDetector
                         {
                             foreach (var pt in kv.Value)
                             {
-                                if (IsPlausibleGridPos(pt.X, pt.Y))
+                                // Unlike an entity, a terrain tile may start on either axis.
+                                if (pt.X is >= 0 and < MaxPlausibleCoordAbs && pt.Y is >= 0 and < MaxPlausibleCoordAbs)
                                 {
                                     tileLocations.Add(pt);
                                 }
@@ -1148,7 +1175,8 @@ namespace EssenceDetector
 
             // The area may have changed during the sleeping scan.
             if (!string.Equals(areaInstance.AreaHash, this.currentAreaHash, StringComparison.Ordinal)) return;
-            var active = this.encounters.Update(entitiesById.Values, tileLocations, playerGrid, this.Settings.MonolithMonsterLinkRadius);
+            var active = this.encounters.Update(entitiesById.Values, tileLocations, playerGrid,
+                this.Settings.MonolithMonsterLinkRadius, TileStructure.TileToGridConversion);
             foreach (var entity in active) detectedTypes.UnionWith(entity.EssenceLabels);
             List<string> preloadPathsCopy;
             bool isPreloadsReady;

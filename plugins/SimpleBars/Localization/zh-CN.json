@@ -1,6 +1,6 @@
 {
   "plugin.description": "简洁可自定义的生命/护盾/魔力条替代方案（使用贴图绘制）。",
-  "simplebars.config.note": "提示：要超出/低于范围限制或手动编辑，请按住 CTRL + 鼠标左键点击。",
+  "simplebars.config.note": "按住 Ctrl 并单击鼠标左键，可手动输入超出滑块范围的数值。",
   "simplebars.config.enable_bars": "启用血条",
   "simplebars.config.shift": "偏移 (x, y)",
   "simplebars.config.use_gradient": "使用渐变贴图",
@@ -38,7 +38,7 @@
   "simplebars.config.uses_main": "使用主缩放/生命缩放",
   "simplebars.config.preview": "预览",
   "simplebars.tip.game_bars": "为获得最佳效果，请关闭游戏内血条。",
-  "simplebars.tip.builtin": "使用 SimpleBars 时请禁用内置的 HealthBars 插件。",
+  "simplebars.tip.builtin": "使用“简易状态条”时，请禁用内置的“血条显示”插件。",
   "simplebars.tip.reload": "启用/禁用插件以重新加载贴图。",
   "simplebars.textures_loaded": "已加载贴图总数：{0}",
   "simplebars.section.common": "通用配置",
@@ -52,7 +52,7 @@
   "simplebars.cull_strike": "终结打击（%生命）",
   "simplebars.gradient_global": "全局使用渐变贴图",
   "simplebars.section.monster": "怪物配置",
-  "simplebars.section.poi": "POI 配置",
+  "simplebars.section.poi": "特殊怪物血条配置",
   "simplebars.group_number": "分组编号",
   "simplebars.add": "添加",
   "simplebars.default_group": "默认",
@@ -66,7 +66,7 @@
   "simplebars.tab.self": "自身",
   "simplebars.tab.leader": "队长",
   "simplebars.tab.member": "队员",
-  "simplebars.delete_confirm": "确定要删除分组 {0} 的 POI 怪物血条配置吗？",
+  "simplebars.delete_confirm": "确定要删除第 {0} 组特殊怪物血条配置吗？",
   "simplebars.yes": "是",
   "simplebars.no": "否"
 }

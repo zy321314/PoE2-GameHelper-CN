@@ -12,6 +12,12 @@ CJK = re.compile(r'[一-鿿]')
 # Only these literal names are allowed to reach ImGui without a translation.
 NAMES = {'github.com/Gordin/GameHelper2', 'https://github.com/owner/repo', 'poe.ninja', 'poe2scout'}
 TERMS = {'PoB', 'ID', 'ViGEm：', 'poe.ninja'}
+# Check mixed captions too. Never apply blanket replacement rules to paths,
+# hidden IDs, diagnostic field names or the English instructions for PoB.
+UNLOCALIZED = re.compile(
+    r'(?<![A-Za-z0-9_./\\])(?:POIs?|Boss(?:es)?|Radar|maphack|AutoQuit|Amanamu|'
+    r'Overlay|Hiveblood|Genesis Tree|NO PRICE|Buff|Debuff|Mod|Auto ?Hotkey Trigger|'
+    r'SimpleBars|HealthBars)(?![A-Za-z0-9_./\\])|蜂血', re.I | re.ASCII)
 
 
 def read(file):
@@ -21,6 +27,12 @@ def read(file):
 def caption(text):
     # In .NET a numeric format such as {0:0.##} is unrelated to ImGui IDs.
     return re.sub(r'\{\d+[^{}]*\}', '', text).split('##', 1)[0].strip()
+
+
+def needs_translation(value):
+    text = caption(value)
+    return (not value.strip() or bool(UNLOCALIZED.search(text)) or
+            bool(LATIN.search(text) and not CJK.search(text) and value.strip() not in TERMS))
 
 
 def examine(row, translated):
@@ -52,16 +64,16 @@ def examine(row, translated):
 
 def language_gaps(folder):
     en_path = folder / 'Localization/en-US.json'
-    if not en_path.is_file():
-        return {}, []
     zh_path = en_path.with_name('zh-CN.json')
-    en, zh = read(en_path), read(zh_path) if zh_path.is_file() else {}
+    en = read(en_path) if en_path.is_file() else {}
+    zh = read(zh_path) if zh_path.is_file() else {}
     valid, gaps = {}, []
-    for key, original in en.items():
+    for key in sorted(en.keys() | zh.keys()):
+        original = en.get(key)
         rendered = zh.get(key, '').strip()
-        if not rendered or (LATIN.search(caption(rendered)) and not CJK.search(rendered) and rendered not in TERMS):
+        if needs_translation(rendered):
             gaps.append({'key': key, 'en': original, 'zh': rendered})
-        else:
+        elif original is not None:
             valid[original] = rendered
     return valid, gaps
 
@@ -103,10 +115,13 @@ def main():
     ap.add_argument('host', type=Path)
     ap.add_argument('scan', type=Path)
     ap.add_argument('report', type=Path)
+    ap.add_argument('--launcher', type=Path, help='Readback checks on the finalized GameHelper.App.dll')
     args = ap.parse_args()
     summary = audit(args.host, read(args.scan), read(ROOT / 'localization/reviewed-display.json'))
     report = read(args.report)
     report['displayAudit'] = summary
+    if args.launcher:
+        report['launcherAudit'] = read(args.launcher)
     report['schemaVersion'] = 2
     save(args.report, report)
     print(f"Display audit: {summary['assemblies']} assemblies, {summary['pending']} pending.")

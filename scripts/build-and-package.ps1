@@ -226,18 +226,19 @@ if ($RunSimplifier) {
         }
     }
 
-    # The upstream launcher removes a legacy folder named MapKillCounter. This
-    # branch ships the maintained plugin under that same folder, so patch the
-    # launcher before packaging to preserve it. Keep the patch narrow and fail
-    # closed if the upstream launcher layout changes.
+    # Localize the existing updater and prevent its legacy cleanup from
+    # deleting bundled plugins. Verify the final assembly after all UI edits.
     $launcherPatchProj = Join-Path $repoRoot 'tools\LauncherPatch\LauncherPatch.csproj'
     if (-not (Test-Path -LiteralPath $launcherPatchProj)) { throw "Launcher patch project not found: $launcherPatchProj" }
-    & dotnet build $launcherPatchProj -c Release --nologo @extraRestore
+    $launcherArgs = @('build', $launcherPatchProj, '-c', 'Release', '--nologo') + $extraRestore
+    if ($LocalCecilDir) { $launcherArgs += "-p:LocalCecilDir=$LocalCecilDir" }
+    & dotnet @launcherArgs
     if ($LASTEXITCODE -ne 0) { throw "Launcher patch build failed (exit $LASTEXITCODE)" }
     $launcherPatchDll = Get-ChildItem (Join-Path $repoRoot 'tools\LauncherPatch\bin\Release') -Recurse -Filter 'LauncherPatch.dll' | Select-Object -First 1
     if (-not $launcherPatchDll) { throw 'LauncherPatch.dll not found after build' }
-    & dotnet $launcherPatchDll.FullName (Join-Path $GameHelperDir 'GameHelper.App.dll')
-    if ($LASTEXITCODE -ne 0) { throw "Launcher cleanup patch failed (exit $LASTEXITCODE)" }
+    $launcherText = Join-Path $repoRoot 'localization/launcher.json'
+    & dotnet $launcherPatchDll.FullName patch $GameHelperDir $launcherText
+    if ($LASTEXITCODE -ne 0) { throw "Launcher patch failed (exit $LASTEXITCODE)" }
 
     # Apply CN localization overlays + translation-memory auto-fill on top of the
     # simplified upstream tree and the freshly built CN plugins.
@@ -261,8 +262,11 @@ if ($RunSimplifier) {
     if ($LASTEXITCODE -ne 0) { throw 'Applying display rules failed' }
     & dotnet $gsDll.FullName visible $GameHelperDir $uiReport
     if ($LASTEXITCODE -ne 0) { throw 'Scanning translated assemblies failed' }
+    $launcherAudit = Join-Path $OutputDir 'launcher-report.json'
+    & dotnet $launcherPatchDll.FullName verify $GameHelperDir $launcherText $launcherAudit
+    if ($LASTEXITCODE -ne 0) { throw 'Launcher language or plugin cleanup tests failed' }
     if (-not $SkipLocalization) {
-        & python (Join-Path $PSScriptRoot 'audit_display.py') $GameHelperDir $uiReport $LocalizationReport
+        & python (Join-Path $PSScriptRoot 'audit_display.py') $GameHelperDir $uiReport $LocalizationReport --launcher $launcherAudit
         if ($LASTEXITCODE -ne 0) { throw 'Review new English captions before release' }
     }
     & dotnet run --project (Join-Path $repoRoot 'tools/EssenceTests') -c Release "-p:EssenceDir=$managed/EssenceDetector" @extraRestore
@@ -284,18 +288,16 @@ if ($RunSimplifier) {
 if ($CreateZip) {
     # Never create empty plugin directories or overwrite CN forks for optional upstream installs.
     $optionalOut = Join-Path $OutputDir 'Optional-zh-CN'
-    $languageFiles = @{
-        Atlas           = 'localization/overlays/Atlas/zh-CN.json'
-        SekhemaHelper   = 'localization/overlays/SekhemaHelper/zh-CN.json'
-        LootTracker     = 'localization/overlays/LootTracker/zh-CN.json'
-        RunecraftHelper = 'localization/standalone/RunecraftHelper/zh-CN.json'
-        RitualHelper    = 'localization/standalone/RitualHelper/zh-CN.json'
-    }
-    foreach ($name in $languageFiles.Keys) {
+    # Include translation memory and version-specific overrides in recovery copies.
+    foreach ($name in $bundle.plugins.Keys) {
         $loc = Join-Path $optionalOut "$name/Localization"
         New-Item -ItemType Directory -Path $loc -Force | Out-Null
-        Copy-Item -LiteralPath (Join-Path $repoRoot $languageFiles[$name]) -Destination $loc -Force
+        Copy-Item -LiteralPath (Join-Path $GameHelperDir "Plugins/$name/Localization/zh-CN.json") -Destination $loc -Force
     }
+    # The historical standalone release has different keys from the bundled CN fork.
+    $legacyLoc = Join-Path $optionalOut 'RitualHelper/Localization'
+    New-Item -ItemType Directory -Path $legacyLoc -Force | Out-Null
+    Copy-Item -LiteralPath (Join-Path $repoRoot 'localization/standalone/RitualHelper/zh-CN.json') -Destination $legacyLoc -Force
     Copy-Item -LiteralPath (Join-Path $repoRoot 'localization/standalone/README.md') -Destination $optionalOut -Force
 
     $pluginsZip = Join-Path $OutputDir "PoE2-GameHelper-CN-Plugins-$PackageVersion.zip"
