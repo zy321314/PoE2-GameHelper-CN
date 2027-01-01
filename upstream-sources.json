@@ -1,14 +1,14 @@
 {
   "schemaVersion": 3,
-  "lastCheckedUtc": "2027-01-01T06:52:01Z",
+  "lastCheckedUtc": "2027-01-01T08:19:25Z",
   "baseDistribution": {
     "repo": "MordWraith/Gamehelper",
     "trackedVersion": "1.6.1",
     "trackedCommit": "7c3eb848744b1ebe590e70313720fd81e2c0610c",
     "trackedPublishedUtc": "2026-12-30T00:56:36.9604909Z",
     "releaseAssetUrl": "https://github.com/MordWraith/Gamehelper/releases/download/v1.6.1/manifest.json",
-    "lastCnReleaseTag": "v1.6.1-cn.2",
-    "lastSyncUtc": "2027-01-01T06:52:01Z",
+    "lastCnReleaseTag": "v1.6.1-cn.3",
+    "lastSyncUtc": "2027-01-01T08:19:25Z",
     "lastLocalizationCoveragePercent": 100.0,
     "remove": [
       "Plugins\\RuneforgeHelper",
@@ -33,7 +33,7 @@
     ],
     "releaseCommit": "81011bbe65272b43a52f3c4b9c17d08268a5b85c",
     "branch": "main",
-    "lastBuildFingerprint": "28e39c97caf313ed1a07eb0646263a81f9792f3af2d8165d79136f60b85f8e1d"
+    "lastBuildFingerprint": "7f7a85c375da8e8732b03066d82da3eb6d248cfd0c8b173749d3fb233c97a92e"
   },
   "watchedUpstreams": [
     {

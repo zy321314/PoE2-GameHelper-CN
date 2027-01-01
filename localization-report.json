@@ -1,6 +1,6 @@
 {
   "schemaVersion": 2,
-  "generatedUtc": "2027-01-01T06:53:10Z",
+  "generatedUtc": "2027-01-01T08:21:04Z",
   "upstreamVersion": "1.6.1",
   "dryRun": false,
   "translationMemoryEntries": 2100,
@@ -697,9 +697,9 @@
     "issues": []
   },
   "packages": {
-    "PoE2-GameHelper-CN-Plugins-1.6.1.zip": "8188c7385f55672ad7dc2130e9a948d4468e1407d9c70d0e98766baee997f83e",
-    "PoE2-GameHelper-CN-Full-1.6.1.zip": "6d16cb623ba67328528217650b17eda29dc2e5e77d0cd2a65094e960203c4c54"
+    "PoE2-GameHelper-CN-Plugins-1.6.1.zip": "aba8d4215e0009a0ae8d9787d66732acdf2a2313dd1df10ab19fe0c5214680b5",
+    "PoE2-GameHelper-CN-Full-1.6.1.zip": "1b505be1ad11edf284edfe3bcd04828df78a4899ae30135635f627f72e6f546c"
   },
-  "releaseTag": "v1.6.1-cn.2",
+  "releaseTag": "v1.6.1-cn.3",
   "radarLabels": 420
 }
