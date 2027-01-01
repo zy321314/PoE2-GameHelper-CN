@@ -1,15 +1,15 @@
 {
   "schemaVersion": 3,
-  "lastCheckedUtc": "2026-12-30T04:45:13.2729533Z",
+  "lastCheckedUtc": "2027-01-01T06:52:01Z",
   "baseDistribution": {
     "repo": "MordWraith/Gamehelper",
     "trackedVersion": "1.6.1",
     "trackedCommit": "7c3eb848744b1ebe590e70313720fd81e2c0610c",
     "trackedPublishedUtc": "2026-12-30T00:56:36.9604909Z",
     "releaseAssetUrl": "https://github.com/MordWraith/Gamehelper/releases/download/v1.6.1/manifest.json",
-    "lastCnReleaseTag": "v1.6.1-cn",
-    "lastSyncUtc": "2026-12-30T04:45:13.2729533Z",
-    "lastLocalizationCoveragePercent": 99.66,
+    "lastCnReleaseTag": "v1.6.1-cn.2",
+    "lastSyncUtc": "2027-01-01T06:52:01Z",
+    "lastLocalizationCoveragePercent": 100.0,
     "remove": [
       "Plugins\\RuneforgeHelper",
       "Plugins\\FarmTracker",
@@ -32,7 +32,8 @@
       "WorldDrawing"
     ],
     "releaseCommit": "81011bbe65272b43a52f3c4b9c17d08268a5b85c",
-    "branch": "main"
+    "branch": "main",
+    "lastBuildFingerprint": "28e39c97caf313ed1a07eb0646263a81f9792f3af2d8165d79136f60b85f8e1d"
   },
   "watchedUpstreams": [
     {
