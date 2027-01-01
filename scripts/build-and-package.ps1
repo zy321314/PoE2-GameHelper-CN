@@ -226,6 +226,19 @@ if ($RunSimplifier) {
         }
     }
 
+    # The upstream launcher removes a legacy folder named MapKillCounter. This
+    # branch ships the maintained plugin under that same folder, so patch the
+    # launcher before packaging to preserve it. Keep the patch narrow and fail
+    # closed if the upstream launcher layout changes.
+    $launcherPatchProj = Join-Path $repoRoot 'tools\LauncherPatch\LauncherPatch.csproj'
+    if (-not (Test-Path -LiteralPath $launcherPatchProj)) { throw "Launcher patch project not found: $launcherPatchProj" }
+    & dotnet build $launcherPatchProj -c Release --nologo @extraRestore
+    if ($LASTEXITCODE -ne 0) { throw "Launcher patch build failed (exit $LASTEXITCODE)" }
+    $launcherPatchDll = Get-ChildItem (Join-Path $repoRoot 'tools\LauncherPatch\bin\Release') -Recurse -Filter 'LauncherPatch.dll' | Select-Object -First 1
+    if (-not $launcherPatchDll) { throw 'LauncherPatch.dll not found after build' }
+    & dotnet $launcherPatchDll.FullName (Join-Path $GameHelperDir 'GameHelper.App.dll')
+    if ($LASTEXITCODE -ne 0) { throw "Launcher cleanup patch failed (exit $LASTEXITCODE)" }
+
     # Apply CN localization overlays + translation-memory auto-fill on top of the
     # simplified upstream tree and the freshly built CN plugins.
     if (-not $SkipLocalization) {
