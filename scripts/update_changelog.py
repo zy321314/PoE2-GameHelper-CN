@@ -90,6 +90,12 @@ def notes(info, lock, report, count, labels):
                  '- 雷达和精华检测会记住近期地图实例的清理记录，减少回城再返回后出现旧提示的情况。只有预加载线索时仍无法精确定位。',
                  '- 四个独立插件的中文恢复文件与包内实际译文同步。新增中英混排漏译检查。',
                  '- **请用完整包更新启动器。** 如要保留中文，遇到原版更新提示时请选择“跳过更新并启动”。', '']
+    if base.get('lastCnReleaseTag') == 'v1.6.1-cn.4':
+        rows += ['### 自动入库仓库识别修复', '',
+                 '- AffinityFlow 的标题备用识别补充简繁中文个人仓库名称，处理已打开中文仓库仍提示选页的识别缺口。',
+                 '- 同步补充公会仓库、交易与商店的中文排除规则，仓库标题、背包标题与搜索控件不再作为页签名称候选。',
+                 '- 修复随每次上游源码构建自动应用，对最终 DLL 执行 141 项仓库识别断言。未知的上游结构变化会停止构建，等待审查。',
+                 '- 使用前打开个人仓库与背包，可按 Shift+F3 预览。离线识别检查不代表已在所有游戏界面中实测。', '']
     changed = [c for c in info['changes'] if c['kind'] != 'reference']
     if changed:
         rows += ['### 更新来源', '']
@@ -102,7 +108,7 @@ def notes(info, lock, report, count, labels):
              f"- 主程序语言包 {s['rootTranslatedKeys']}/{s['rootEnKeys']} 键，插件语言包 {s['translatedKeys']}/{s['enKeys']} 键，翻译记忆库补齐 {s['tmFilledKeys'] + s['rootTmFilled']} 键。",
              f"- 校验了 {labels} 个雷达目标，扫描 {ui['assemblies']} 个程序集，维护 {ui['displayRules']} 条显示规则。",
              f"- 验证了启动器三语切换、{app['releases']} 个版本的 {app['historyLines']} 条更新记录，以及两次旧插件清理。",
-             f"- {count} 个插件均通过 CLR 加载检查，字体图集和精华离线回归测试通过。语言包统计不涵盖游戏实时生成的所有文字。",
+             f"- {count} 个插件均通过 CLR 加载检查，字体图集、精华和自动入库仓库识别离线回归测试通过。语言包统计不涵盖游戏实时生成的所有文字。",
              f"- 主包提交 `{base['releaseCommit'][:12]}`，雷达源码 `{base['trackedCommit'][:12]}`。", '',
              '### 下载与安装', '',
              '退出程序并备份原目录。完整包解压后运行 `GameHelper.exe`。插件包仅适用于同版中文主程序，单独覆盖插件包不会更新主程序和启动器。', '',

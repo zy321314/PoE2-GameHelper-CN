@@ -87,7 +87,34 @@ def find_cs_root(plugin_root: Path) -> Path:
 
 
 def apply_custom_patches(name: str, code: dict[str, str]):
-    if name == 'WellWise':
+    if name == 'AffinityFlow':
+        # The upstream title fallback recognizes English only. Keep recognition
+        # separate from translated display text, including foreign-panel guards.
+        source = code['StashMemory.cs']
+        start = source.index('    internal static bool IsPersonalStash(string id, string title)')
+        end = source.index('    private bool BindHandle()', start)
+        original = source[start:end]
+        for anchor in ('title.Equals("Personal Stash"', 'title.Equals("Guild Stash"',
+                       'private static bool IsForeignPanel', 'private static string NormalizeId'):
+            assert anchor in original, f'AffinityFlow recognition changed: {anchor}'
+        source = source[:start] + '''    internal static bool IsPersonalStash(string id, string title) =>
+        PanelLabels.IsPersonalStash(id, title);
+
+    private static bool IsForeignPanel(string id, string title) =>
+        PanelLabels.IsForeignPanel(id, title);
+
+''' + source[end:]
+        start = source.index('    private static bool IsTabLabel(string label) =>')
+        end = source.index('    internal Dictionary<nint, Slot> VisibleSlots(', start)
+        assert 'Stash Tab Settings' in source[start:end], 'AffinityFlow tab-label filter changed'
+        source = source[:start] + '''    private static bool IsTabLabel(string label) =>
+        PanelLabels.IsTabLabel(label);
+
+''' + source[end:]
+        code['StashMemory.cs'] = source
+        code['PanelLabels.cs'] = (Path(__file__).resolve().parents[1] /
+                                  'plugins/AffinityFlow/PanelLabels.cs').read_text(encoding='utf-8')
+    elif name == 'WellWise':
         code['WellWiseCore.cs'] = (
             code['WellWiseCore.cs']
             .replace('return "Prefix";', 'return "前缀";')

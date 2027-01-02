@@ -271,6 +271,8 @@ if ($RunSimplifier) {
     }
     & dotnet run --project (Join-Path $repoRoot 'tools/EssenceTests') -c Release "-p:EssenceDir=$managed/EssenceDetector" @extraRestore
     if ($LASTEXITCODE -ne 0) { throw 'Essence tracker regression tests failed' }
+    & dotnet run --project (Join-Path $repoRoot 'tools/AffinityFlowTests') -c Release @extraRestore -- $GameHelperDir (Join-Path $GameHelperDir 'Plugins/AffinityFlow/AffinityFlow.dll')
+    if ($LASTEXITCODE -ne 0) { throw 'AffinityFlow stash recognition regression tests failed' }
 
     # Keep the original distribution identity so the launcher recognizes the installed build.
     $state = [ordered]@{ lastPublished=$lock.baseDistribution.trackedPublishedUtc; lastVersion=$PackageVersion; packageHash=$bundle.baseSHA256.ToUpperInvariant() }
